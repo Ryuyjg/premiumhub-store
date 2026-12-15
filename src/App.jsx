@@ -37,7 +37,7 @@ function loadCart() {
 function loadStore() {
   try {
     localStorage.removeItem("premium-hub-store-v1");
-  } catch {}
+  } catch { }
   try {
     const saved = localStorage.getItem(STORE_KEY);
     if (!saved) return seedData;
@@ -84,7 +84,7 @@ function App() {
   const [timerTick, setTimerTick] = useState(() => Date.now());
   const isCatalogLoading = dataStatus === "Loading catalog...";
 
-  useEffect(() => { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {} }, [cart]);
+  useEffect(() => { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { } }, [cart]);
   useEffect(() => {
     let active = true;
     const fetchFreshCatalog = () => {
@@ -156,7 +156,7 @@ function App() {
   useEffect(() => {
     try {
       localStorage.removeItem("premium-hub-currency-v1");
-    } catch {}
+    } catch { }
   }, []);
 
   const ctx = useMemo(() => buildContext(store, timerTick), [store, timerTick]);
@@ -720,7 +720,7 @@ function OrderCompletedClaimScreen({ orderId, items, total, onBackToStore }) {
         className="claim-wa-btn"
       >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/>
+          <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z" />
         </svg>
         <span>Chat on WhatsApp to Receive Credentials</span>
       </a>
@@ -840,6 +840,15 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
   const [secondsLeft, setSecondsLeft] = useState(QR_EXPIRY_SECONDS);
   const [sessionNonce, setSessionNonce] = useState(0);
 
+  // Add unique random paise (0.01 - 0.99) per session for exact auto-matching
+  const payableTotal = useMemo(() => {
+    const base = Number(total) || 0;
+    const paise = (Math.floor(Math.random() * 99) + 1) / 100;
+    return Number((base + paise).toFixed(2));
+  }, [total, sessionNonce]);
+
+  const formatPayable = (amt) => `₹${Number(amt || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
   const isMobile = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
   // Register order session immediately (and whenever user regenerates expired QR)
@@ -855,7 +864,7 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
           qty: i.quantity,
           price: i.lineTotal,
         })),
-        total,
+        total: payableTotal,
         upiApp: isMobile ? "mobile_upi" : "qr_scan",
       }),
     })
@@ -868,12 +877,12 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
     return () => {
       active = false;
     };
-  }, [sessionNonce]);
+  }, [sessionNonce, payableTotal]);
 
   // Generate dynamic QR code
   useEffect(() => {
     const note = orderId ? `Order ${orderId}` : "Order";
-    const uri = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(MERCHANT_NAME)}&am=${encodeURIComponent(Number(total).toFixed(2))}&cu=INR&tn=${encodeURIComponent(note)}`;
+    const uri = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(MERCHANT_NAME)}&am=${encodeURIComponent(Number(payableTotal).toFixed(2))}&cu=INR&tn=${encodeURIComponent(note)}`;
     QRCode.toDataURL(uri, {
       width: 260,
       margin: 1,
@@ -882,7 +891,7 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
     })
       .then(setQrCodeDataUrl)
       .catch((err) => console.error("QR Code Error:", err));
-  }, [total, orderId]);
+  }, [payableTotal, orderId]);
 
   // 2-minute QR session timer
   useEffect(() => {
@@ -918,12 +927,12 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
           playSuccessChime();
           triggerPaymentConfetti();
           setStep("done");
-          onSuccess({ id: orderId, items: cartLines, total });
+          onSuccess({ id: orderId, items: cartLines, total: payableTotal });
         } else if (data.status === "rejected") {
           setStep("failed");
           setStatusMsg("Payment was declined or timed out. Please contact us on WhatsApp.");
         }
-      } catch {}
+      } catch { }
     };
 
     poll();
@@ -935,7 +944,7 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
   }, [step, orderId, onSuccess]);
 
   const handleAppClick = (app) => {
-    const link = getUpiLink(app, total, orderId);
+    const link = getUpiLink(app, payableTotal, orderId);
     window.location.href = link;
   };
 
@@ -958,7 +967,7 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
       <OrderCompletedClaimScreen
         orderId={orderId}
         items={cartLines}
-        total={total}
+        total={payableTotal}
         onBackToStore={onCancel}
       />
     );
@@ -1004,7 +1013,7 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
         <p>Auto-detecting payment &middot; Zero transaction fee</p>
         <div className="upi-amount-pill">
           <span>Amount:</span>
-          <strong>{money(total)}</strong>
+          <strong>{formatPayable(payableTotal)}</strong>
         </div>
       </div>
 
@@ -1028,7 +1037,7 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
                 <span>Generating secure QR...</span>
               </div>
             )}
-            <span className="upi-qr-badge">{money(total)}</span>
+            <span className="upi-qr-badge">{formatPayable(payableTotal)}</span>
           </div>
 
           <p className="upi-qr-hint">Scan with any UPI app to pay</p>
@@ -1548,10 +1557,10 @@ function OrdersAdmin({ store, updateStore, onPendingCountChange }) {
             const timeFormatted = isNaN(createdTime.getTime())
               ? "Just now"
               : minutesAgo < 1
-              ? "Just now"
-              : minutesAgo < 60
-              ? `${minutesAgo}m ago`
-              : `${Math.round(minutesAgo / 60)}h ago`;
+                ? "Just now"
+                : minutesAgo < 60
+                  ? `${minutesAgo}m ago`
+                  : `${Math.round(minutesAgo / 60)}h ago`;
 
             return (
               <div key={order.id} className={`order-card order-${order.status}`}>
