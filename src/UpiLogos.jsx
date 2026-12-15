@@ -57,6 +57,16 @@ export function PaytmLogo({ size = 28 }) {
   );
 }
 
+export function BhimLogo({ size = 28 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="24" height="24" rx="6" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1" />
+      <path d="M13.6 3.5L8.5 20.5L17.8 11.6L13.6 3.5Z" fill="#00893D" />
+      <path d="M10.4 3.5L5.3 20.5L14.6 11.6L10.4 3.5Z" fill="#F37021" />
+    </svg>
+  );
+}
+
 export function UpiLogo({ size = 28 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">

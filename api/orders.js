@@ -36,11 +36,168 @@ async function saveOrdersToDocs(orders) {
   return trimmed;
 }
 
+function parsePaymentNotification(title = "", text = "", pkg = "") {
+  const combined = (title + " " + text + " " + pkg).toLowerCase();
+
+  // 1. STRICT: Only detect incoming payments from BHIM UPI or Paytm! Ignore others.
+  const isBhim =
+    /in\.org\.npci\.upiapp/i.test(pkg) ||
+    /\bbhim\b/i.test(combined);
+  const isPaytm =
+    /net\.one97\.paytm|com\.paytm\.business/i.test(pkg) ||
+    /\bpaytm\b/i.test(combined);
+  const isTestShell = pkg === "com.android.shell";
+
+  if (!isBhim && !isPaytm && !isTestShell) return null;
+
+  // 2. STRICT EXCLUSIONS: Ignore outgoing payments, collect requests, ads, cashbacks, loans, OTPs
+  const isExcluded =
+    /\b(paid to|sent to|payment of .* to|debited|spent|collect request|requested|request from|approve|mandate|autopay|declined|failed|cashback|win up to|spin & win|spin and win|scratch card|loan|credit card|pre-approved|apply now|bill due|bill reminder|recharge now|recharge your|plan expiring|otp|one time password|login alert|verify your|verification code|deal of the day|mega sale)\b/i.test(
+      combined
+    );
+  if (isExcluded) return null;
+
+  // 3. STRICT INCLUSION: Must explicitly be an incoming payment / money received / credited
+  const isReceivedCredit =
+    /(?:received|credited|deposited)\s+(?:rs\.?|inr|₹)?\s*[\d,]+|(?:rs\.?|inr|₹)\s*[\d,]+(?:\.\d{1,2})?\s+(?:received|credited|deposited)|payment received|money received|deposited in your|sent you\s+(?:rs\.?|inr|₹)?\s*[\d,]+/i.test(
+      combined
+    );
+  if (!isReceivedCredit) return null;
+
+  // 4. Extract Amount
+  const amountMatch =
+    combined.match(/(?:received|credited|deposited)\s+(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d{1,2})?)/i) ||
+    combined.match(/(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)\s+(?:received|credited|deposited)/i) ||
+    combined.match(/sent you\s+(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d{1,2})?)/i) ||
+    combined.match(/(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)/i);
+
+  if (!amountMatch) return null;
+  const amount = parseFloat(amountMatch[1].replace(/,/g, ""));
+  if (isNaN(amount) || amount <= 0) return null;
+
+  // 5. Extract UTR / Reference number (12 digits or ref code)
+  const utrMatch =
+    combined.match(/(?:ref(?:\s*no\.?|\s*id)?|rrn|upi\s*ref|txn\s*(?:id|no)|utr|ref)\s*[:#-]?\s*([a-z0-9]{8,18})/i) ||
+    combined.match(/\b(\d{12})\b/);
+  const utr = utrMatch ? utrMatch[1] : null;
+
+  // 6. Identify App
+  const app = isBhim ? "BHIM UPI" : "Paytm";
+
+  // 7. Look for Order ID hint if present in remarks/notes (e.g. ORD-...)
+  const orderIdMatch = (title + " " + text).match(/\b(FD-[A-Z0-9-]+|ORD-[A-Z0-9-]+)\b/i);
+  const orderIdHint = orderIdMatch ? orderIdMatch[1].toUpperCase() : null;
+
+  return { amount, utr, app, orderIdHint, raw: `${title} - ${text}` };
+}
+
+async function readOrderPayload(req) {
+  if (req.body && typeof req.body === "object") return req.body;
+  let raw = "";
+  if (typeof req.body === "string") {
+    raw = req.body;
+  } else {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    raw = Buffer.concat(chunks).toString("utf8");
+  }
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("PREMIUMHUB_BHIM")) {
+    const lines = trimmed.split(/\r?\n/);
+    const pkg = (lines[1] || "in.org.npci.upiapp").trim();
+    const rest = lines.slice(2).join(" ").trim();
+    return {
+      action: "phone_webhook",
+      package: pkg,
+      title: "",
+      text: rest,
+    };
+  }
+  return trimmed ? JSON.parse(trimmed) : {};
+}
+
 export default async function handler(req, res) {
   try {
-    // POST /api/orders — customer creates an order
+    // Webhook for Phone Payment Notification Detection
     if (req.method === "POST") {
-      const body = await readJson(req);
+      const body = await readOrderPayload(req);
+
+      if (body.action === "phone_webhook" || body.notification || (body.title && (body.text || body.body))) {
+        let parsed = null;
+        if (body.amount && Number(body.amount) > 0) {
+          parsed = {
+            amount: Number(body.amount),
+            utr: body.utr || null,
+            app: body.app || "BHIM UPI",
+            orderIdHint: body.orderId || null,
+            raw: body.raw || body.text || body.body || "Direct Payment Push",
+          };
+        } else {
+          parsed = parsePaymentNotification(body.title || "", body.text || body.body || "", body.package || body.pkg || "");
+        }
+
+        if (!parsed) {
+          return sendJson(res, { status: "ignored", reason: "Not an incoming payment notification" }, 200, NO_CACHE);
+        }
+
+        // Fetch pending orders (4 min window covers 2-min QR expiry + processing grace)
+        const now = Date.now();
+        const MAX_WINDOW_MS = 4 * 60 * 1000;
+        let allOrders = [];
+        try {
+          const directRows = await supabaseRequest("orders?status=eq.pending&order=created_at.desc&limit=50", { method: "GET" });
+          if (Array.isArray(directRows)) allOrders = directRows;
+        } catch {}
+        if (!allOrders.length) {
+          allOrders = await getOrdersFromDocs();
+        }
+
+        let matched = null;
+        if (parsed.orderIdHint) {
+          matched = allOrders.find((o) => o.id?.toUpperCase() === parsed.orderIdHint && o.status === "pending");
+        }
+        if (!matched && parsed.utr) {
+          matched = allOrders.find((o) => o.status === "pending" && o.utr && o.utr.toLowerCase() === parsed.utr.toLowerCase());
+        }
+        if (!matched) {
+          const candidates = allOrders.filter((o) => {
+            if (o.status !== "pending") return false;
+            const diff = now - new Date(o.created_at).getTime();
+            return diff <= MAX_WINDOW_MS && Math.abs(Number(o.total) - parsed.amount) < 0.01;
+          });
+          if (candidates.length > 0) {
+            matched = candidates[candidates.length - 1]; // oldest in window
+          }
+        }
+
+        if (matched) {
+          const updatedFields = {
+            status: "confirmed",
+            utr: parsed.utr || matched.utr,
+            payment_verified_by: `auto_${parsed.app.toLowerCase().replace(/\s+/g, "_")}`,
+            verified_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          };
+
+          try {
+            await supabaseRequest(`orders?id=eq.${encodeURIComponent(matched.id)}`, {
+              method: "PATCH",
+              headers: { Prefer: "return=representation" },
+              body: JSON.stringify(updatedFields),
+            });
+          } catch {}
+
+          const docOrders = await getOrdersFromDocs();
+          const updatedList = docOrders.map((o) => (o.id === matched.id ? { ...o, ...updatedFields } : o));
+          await saveOrdersToDocs(updatedList);
+
+          return sendJson(res, { status: "ok", matched: true, orderId: matched.id, amount: parsed.amount, app: parsed.app }, 200, NO_CACHE);
+        }
+
+        return sendJson(res, { status: "ok", matched: false, reason: "No matching pending order found" }, 200, NO_CACHE);
+      }
+
+      // Customer creates an order
       const { items, total, customerName, upiApp } = body;
       if (!Array.isArray(items) || items.length === 0 || !total) {
         return sendJson(res, { error: "Invalid order data" }, 400, NO_CACHE);

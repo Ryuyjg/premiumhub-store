@@ -1,9 +1,9 @@
 import { Component, useEffect, useMemo, useState } from "react";
-import { logo, seedData } from "./storeData";
+import { logo, seedData, getProductRules } from "./storeData";
 import "./App.css";
 import "./upi.css";
 import QRCode from "qrcode";
-import { PhonePeLogo, GPayLogo, PaytmLogo, UpiLogo } from "./UpiLogos";
+import { PhonePeLogo, GPayLogo, PaytmLogo, BhimLogo, UpiLogo } from "./UpiLogos";
 import { playSuccessChime, triggerPaymentConfetti } from "./celebration";
 import { Catalog, Icon, StoreHeader, StoreHome, StoreOffers, StoreProductCard } from "./Storefront";
 import { money, stockNumber, stockLimit, isAvailable, stockText, hasAvailableVariation, whatsappUrl } from "./storefrontUtils";
@@ -533,6 +533,12 @@ function ProductDetails({ product, ctx, addToCart, cart = [], navigate }) {
         <span className="pill">{ctx.categoryById[product.categoryId]?.name}</span><h1>{product.name}</h1><p>{product.description}</p>
         <span className={hasAvailableVariation(product) ? "stock detail-stock" : "stock out detail-stock"}>{productStockText(product)}</span>
         <div className="feature-list">{product.features.map((f) => <span key={f}>{f}</span>)}</div>
+        <div className="purchase-rules-box" style={{ margin: "14px 0 18px", padding: "12px 14px", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 10 }}>
+          <strong style={{ display: "block", fontSize: "13px", color: "#92400e", marginBottom: 6 }}>📋 Rules After Purchase</strong>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: "12.5px", color: "#78350f", lineHeight: 1.55 }}>
+            {getProductRules(product).map((rule) => <li key={rule}>{rule}</li>)}
+          </ul>
+        </div>
         <h2>Choose a plan</h2>
         <div className="plans">{product.variations.map((v) => {
           const stocked = isAvailable(v);
@@ -620,11 +626,12 @@ const MERCHANT_NAME = "Premium Hub";
 const SUPPORT_PHONE = "+917012958322";
 const SUPPORT_PHONE_CLEAN = "917012958322";
 
-function getUpiLink(app, amount) {
+function getUpiLink(app, amount, orderId) {
   const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
   const isIOS = typeof navigator !== "undefined" && /iPhone|iPad|iPod/i.test(navigator.userAgent);
   const amt = Number(amount).toFixed(2);
-  const base = `pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(MERCHANT_NAME)}&am=${encodeURIComponent(amt)}&cu=INR&tn=Order`;
+  const note = orderId ? `Order ${orderId}` : "Order";
+  const base = `pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(MERCHANT_NAME)}&am=${encodeURIComponent(amt)}&cu=INR&tn=${encodeURIComponent(note)}`;
 
   if (isAndroid) {
     if (app === "phonepe") {
@@ -636,6 +643,9 @@ function getUpiLink(app, amount) {
     if (app === "paytm") {
       return `intent://pay?${base}#Intent;scheme=upi;package=net.one97.paytm;end`;
     }
+    if (app === "bhim") {
+      return `intent://pay?${base}#Intent;scheme=upi;package=in.org.npci.upiapp;end`;
+    }
     return `upi://pay?${base}`;
   }
 
@@ -643,12 +653,14 @@ function getUpiLink(app, amount) {
     if (app === "phonepe") return `phonepe://pay?${base}`;
     if (app === "gpay") return `gpay://upi/pay?${base}`;
     if (app === "paytm") return `paytmmp://pay?${base}`;
+    if (app === "bhim") return `bhim://upi/pay?${base}`;
     return `upi://pay?${base}`;
   }
 
   if (app === "phonepe") return `phonepe://pay?${base}`;
   if (app === "gpay") return `tez://upi/pay?${base}`;
   if (app === "paytm") return `paytmmp://pay?${base}`;
+  if (app === "bhim") return `bhim://upi/pay?${base}`;
   return `upi://pay?${base}`;
 }
 
@@ -728,6 +740,17 @@ function OrderCompletedClaimScreen({ orderId, items, total, onBackToStore }) {
         Your order ID, products, and verified payment total will be sent automatically.
       </div>
 
+      {itemsList.length > 0 && (
+        <div style={{ marginTop: 14, padding: "12px 14px", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 10, textAlign: "left" }}>
+          <strong style={{ display: "block", fontSize: "13px", color: "#92400e", marginBottom: 6 }}>📋 Important Rules After Purchase</strong>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: "12px", color: "#78350f", lineHeight: 1.55 }}>
+            {[...new Set(itemsList.flatMap((i) => getProductRules(i.product || i)))].map((rule) => (
+              <li key={rule}>{rule}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {onBackToStore && (
         <button
           type="button"
@@ -805,6 +828,8 @@ function OrderCompletedClaimScreen({ orderId, items, total, onBackToStore }) {
     </div>
   );
 }
+const QR_EXPIRY_SECONDS = 120;
+
 function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
   const [step, setStep] = useState("active");
   const [orderId, setOrderId] = useState(null);
@@ -812,11 +837,12 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
   const [showQrOnMobile, setShowQrOnMobile] = useState(false);
   const [copiedVpa, setCopiedVpa] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
-  const [secondsLeft, setSecondsLeft] = useState(480);
+  const [secondsLeft, setSecondsLeft] = useState(QR_EXPIRY_SECONDS);
+  const [sessionNonce, setSessionNonce] = useState(0);
 
   const isMobile = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
-  // Register order session immediately
+  // Register order session immediately (and whenever user regenerates expired QR)
   useEffect(() => {
     let active = true;
     fetch("/api/orders", {
@@ -842,11 +868,12 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [sessionNonce]);
 
   // Generate dynamic QR code
   useEffect(() => {
-    const uri = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(MERCHANT_NAME)}&am=${encodeURIComponent(Number(total).toFixed(2))}&cu=INR&tn=Order`;
+    const note = orderId ? `Order ${orderId}` : "Order";
+    const uri = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(MERCHANT_NAME)}&am=${encodeURIComponent(Number(total).toFixed(2))}&cu=INR&tn=${encodeURIComponent(note)}`;
     QRCode.toDataURL(uri, {
       width: 260,
       margin: 1,
@@ -855,14 +882,26 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
     })
       .then(setQrCodeDataUrl)
       .catch((err) => console.error("QR Code Error:", err));
-  }, [total]);
+  }, [total, orderId]);
 
-  // Session timer
+  // 2-minute QR session timer
   useEffect(() => {
-    if (step !== "active" || secondsLeft <= 0) return;
+    if (step !== "active") return;
+    if (secondsLeft <= 0) {
+      setStep("expired");
+      return;
+    }
     const timer = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(timer);
   }, [step, secondsLeft]);
+
+  const regenerateQr = () => {
+    setOrderId(null);
+    setQrCodeDataUrl("");
+    setSecondsLeft(QR_EXPIRY_SECONDS);
+    setStep("active");
+    setSessionNonce((n) => n + 1);
+  };
 
   // Background poller
   useEffect(() => {
@@ -896,7 +935,7 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
   }, [step, orderId, onSuccess]);
 
   const handleAppClick = (app) => {
-    const link = getUpiLink(app, total);
+    const link = getUpiLink(app, total, orderId);
     window.location.href = link;
   };
 
@@ -922,6 +961,24 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
         total={total}
         onBackToStore={onCancel}
       />
+    );
+  }
+
+  if (step === "expired") {
+    return (
+      <div className="upi-result upi-failed">
+        <span className="upi-result-icon">&#x23F1;</span>
+        <h3>QR Code Expired (2 Min Limit)</h3>
+        <p>For your security, this payment QR expired after 2 minutes. Generate a fresh QR code to pay, or return to cart.</p>
+        <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap", marginTop: 14 }}>
+          <button type="button" className="upi-toggle-btn" onClick={regenerateQr} style={{ background: "#2563eb", color: "#fff", borderColor: "#2563eb" }}>
+            🔄 Generate New QR
+          </button>
+          <button type="button" className="upi-toggle-btn" onClick={onCancel}>
+            &larr; Return to Cart
+          </button>
+        </div>
+      </div>
     );
   }
 
@@ -1016,6 +1073,15 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
           >
             <PaytmLogo size={32} />
             <span>Paytm</span>
+          </button>
+
+          <button
+            type="button"
+            className="upi-app-btn"
+            onClick={() => handleAppClick("bhim")}
+          >
+            <BhimLogo size={32} />
+            <span>BHIM</span>
           </button>
 
           <button
@@ -1494,6 +1560,16 @@ function OrdersAdmin({ store, updateStore, onPendingCountChange }) {
                     <strong className="order-id">{order.id}</strong>
                     <span className="order-meta">
                       Method: <strong>{order.upi_app || "UPI"}</strong> &middot; {timeFormatted}
+                      {order.payment_verified_by && (
+                        <span style={{ marginLeft: 8, padding: "2px 7px", borderRadius: 4, background: "#dcfce7", color: "#15803d", fontWeight: 700, fontSize: "0.75rem" }}>
+                          ⚡ {order.payment_verified_by.replace("auto_", "").toUpperCase()} AUTO-MATCHED
+                        </span>
+                      )}
+                      {order.utr && (
+                        <span style={{ marginLeft: 6, padding: "2px 6px", borderRadius: 4, background: "#dbeafe", color: "#1d4ed8", fontWeight: 700, fontSize: "0.75rem" }}>
+                          UTR: {order.utr}
+                        </span>
+                      )}
                     </span>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -1557,7 +1633,7 @@ function Login({ onLogin }) {
 
 function ProductAdmin({ store, updateStore, saveStatus, setSaveStatus }) {
   const makeDefaultVar = (pid = "var") => ({ id: uid(pid), name: "1 Month", price: "", originalPrice: "", shortDescription: "", stock: 10, inStock: true, sku: "", order: 1 });
-  const blank = { id: uid("product"), name: "", slug: "", categoryId: store.categories[0]?.id || "", image: logo("NEW", "#334155"), shortDescription: "", description: "", features: [], active: true, inStock: true, stock: 10, featured: false, order: store.products.length + 1, variations: [makeDefaultVar()] };
+  const blank = { id: uid("product"), name: "", slug: "", categoryId: store.categories[0]?.id || "", image: logo("NEW", "#334155"), shortDescription: "", description: "", features: [], rules: [], active: true, inStock: true, stock: 10, featured: false, order: store.products.length + 1, variations: [makeDefaultVar()] };
   const [draft, setDraft] = useState(blank);
 
   const pickProduct = (item) => {
@@ -1611,6 +1687,7 @@ function ProductAdmin({ store, updateStore, saveStatus, setSaveStatus }) {
             ...draft,
             slug: draft.slug || slugify(draft.name),
             features: textToList(draft.features),
+            rules: textToList(draft.rules),
             stock,
             order: Number(draft.order),
             inStock,
@@ -1646,6 +1723,7 @@ function ProductForm({ draft, setDraft, categories }) {
           <label>Short description<textarea value={draft.shortDescription} onChange={(e) => patch("shortDescription", e.target.value)} placeholder="Short description shown on product cards" /></label>
           <label>Full description<textarea value={draft.description} onChange={(e) => patch("description", e.target.value)} placeholder="Full description shown on product details" /></label>
           <label>Features<textarea value={Array.isArray(draft.features) ? draft.features.join("\n") : draft.features} onChange={(e) => patch("features", e.target.value)} placeholder="Features, one per line" /></label>
+          <label>Rules after purchase<textarea value={Array.isArray(draft.rules) ? draft.rules.join("\n") : (draft.rules || "")} onChange={(e) => patch("rules", e.target.value)} placeholder="Rules after purchase, one per line (leave blank for category default)" /></label>
         </div>
       </section>
       <section className="form-section">

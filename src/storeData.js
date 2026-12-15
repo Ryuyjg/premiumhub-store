@@ -7,7 +7,40 @@ export const logo = (text, bg, fg = "#fff", sub = "Premium Hub") => {
   )}`;
 };
 
-export function product(id, name, categoryId, description, features, image, featured, order, variations) {
+export const defaultRulesByCategory = {
+  ott: [
+    "Use only on your assigned profile/device; do not exceed simultaneous screen limits.",
+    "Do not change account email, password, or other users' profile names/PINs.",
+    "Keep your Order Ref & warranty receipt for instant replacement support on WhatsApp.",
+  ],
+  ai: [
+    "Use only on your assigned seat/account; do not share credentials publicly.",
+    "Do not modify workspace billing, password, or remove other team members.",
+    "Covered by 100% replacement warranty for your full plan duration via WhatsApp.",
+  ],
+  music: [
+    "Follow the exact invite/activation steps shared on WhatsApp after payment.",
+    "Do not leave a family/duo plan or change region settings during validity.",
+    "Full replacement guarantee for the entire plan duration.",
+  ],
+  editing: [
+    "Accept the Pro/Team invite on your email—your designs stay private to your account.",
+    "Do not change team billing settings or share your seat with others.",
+    "Instant re-invite / replacement warranty via WhatsApp if access drops.",
+  ],
+  productivity: [
+    "Activate using the invite link or login shared on WhatsApp after payment.",
+    "Do not modify workspace admin or billing settings on shared accounts.",
+    "100% replacement warranty throughout your subscription validity.",
+  ],
+  gaming: [
+    "Redeem activation links/codes promptly and stay within the device limit.",
+    "Do not change recovery email or security settings on pre-activated accounts.",
+    "Full validity replacement guarantee via WhatsApp support.",
+  ],
+};
+
+export function product(id, name, categoryId, description, features, image, featured, order, variations, rules) {
   const builtVariations = variations.map(([name, price, originalPrice, inStock, stock], index) => {
     const quantity = stock ?? (inStock ? 10 : 0);
     return {
@@ -31,6 +64,7 @@ export function product(id, name, categoryId, description, features, image, feat
     shortDescription: description,
     description,
     features,
+    rules: Array.isArray(rules) && rules.length ? rules : (defaultRulesByCategory[categoryId] || defaultRulesByCategory.ott),
     active: true,
     stock: builtVariations.reduce((sum, variation) => sum + variation.stock, 0),
     inStock: builtVariations.some((variation) => variation.inStock),
@@ -38,6 +72,13 @@ export function product(id, name, categoryId, description, features, image, feat
     order,
     variations: builtVariations,
   };
+}
+
+export function getProductRules(item) {
+  if (Array.isArray(item?.rules) && item.rules.length > 0) return item.rules;
+  const seedMatch = seedData.products.find((p) => p.id === item?.id || p.slug === item?.slug);
+  if (seedMatch?.rules?.length) return seedMatch.rules;
+  return defaultRulesByCategory[item?.categoryId] || defaultRulesByCategory.ott;
 }
 
 export const seedData = {
