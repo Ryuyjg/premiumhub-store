@@ -61,21 +61,20 @@ export function clearAdminCookie() {
   return `premium_hub_admin=; HttpOnly; ${secure}SameSite=Lax; Path=/; Max-Age=0`;
 }
 
-export async function supabaseRequest(path, options = {}) {
-  const url = process.env.SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) throw new Error("Supabase environment variables are missing.");
+export async function phoneDbRequest(path, options = {}) {
+  const baseUrl = (process.env.PHONE_DB_URL || "https://s21fe-phone-vps.taila02813.ts.net:8443").replace(/\/$/, "");
+  const apiKey = process.env.PHONE_DB_KEY || "ph_vps_9f8e7d6c5b4a3210";
 
-  const response = await fetch(`${url.replace(/\/$/, "")}/rest/v1/${path}`, {
+  const response = await fetch(`${baseUrl}${path}`, {
     ...options,
     headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
+      "x-api-key": apiKey,
       "Content-Type": "application/json",
       ...options.headers,
     },
   });
 
+  if (response.status === 404) return null;
   if (!response.ok) {
     throw new Error(await response.text());
   }
@@ -94,9 +93,9 @@ export async function getCatalog(forceFresh = false) {
     return memoryCatalog;
   }
   try {
-    const rows = await supabaseRequest(`store_documents?key=eq.${CATALOG_KEY}&select=data`);
-    if (rows?.[0]?.data) {
-      const data = rows[0].data;
+    const doc = await phoneDbRequest("/docs/catalog");
+    if (doc?.data) {
+      const data = doc.data;
       memoryCatalog = data;
       memoryCatalogTime = Date.now();
       return data;
@@ -145,12 +144,11 @@ export function publicCatalog(data) {
 }
 
 export async function saveCatalog(data) {
-  const rows = await supabaseRequest("store_documents", {
-    method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-    body: JSON.stringify({ key: CATALOG_KEY, data }),
+  const savedDoc = await phoneDbRequest("/docs/catalog", {
+    method: "PUT",
+    body: JSON.stringify({ data }),
   });
-  const saved = rows?.[0]?.data || data;
+  const saved = savedDoc?.data || data;
   memoryCatalog = saved;
   memoryCatalogTime = Date.now();
   return saved;

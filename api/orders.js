@@ -1,4 +1,4 @@
-import { isAdmin, readJson, sendJson, supabaseRequest } from "./_shared.js";
+import { isAdmin, phoneDbRequest, readJson, sendJson } from "./_shared.js";
 
 const NO_CACHE = {
   "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0, s-maxage=0",
@@ -16,22 +16,21 @@ function shortId() {
 
 async function getOrdersFromDocs() {
   try {
-    const rows = await supabaseRequest(`store_documents?key=eq.${ORDERS_KEY}&select=data`);
-    if (rows?.[0]?.data && Array.isArray(rows[0].data.orders)) {
-      return rows[0].data.orders;
+    const doc = await phoneDbRequest(`/docs/${ORDERS_KEY}`);
+    if (doc?.data && Array.isArray(doc.data.orders)) {
+      return doc.data.orders;
     }
   } catch (err) {
-    console.warn("Could not read orders from store_documents:", err.message);
+    console.warn("Could not read orders from docs:", err.message);
   }
   return [];
 }
 
 async function saveOrdersToDocs(orders) {
   const trimmed = orders.slice(0, 200);
-  await supabaseRequest("store_documents", {
-    method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-    body: JSON.stringify({ key: ORDERS_KEY, data: { orders: trimmed } }),
+  await phoneDbRequest(`/docs/${ORDERS_KEY}`, {
+    method: "PUT",
+    body: JSON.stringify({ data: { orders: trimmed } }),
   });
   return trimmed;
 }
@@ -145,7 +144,7 @@ export default async function handler(req, res) {
         const MAX_WINDOW_MS = 4 * 60 * 1000;
         let allOrders = [];
         try {
-          const directRows = await supabaseRequest("orders?status=eq.pending&order=created_at.desc&limit=50", { method: "GET" });
+          const directRows = await phoneDbRequest("/orders?status=pending&limit=50");
           if (Array.isArray(directRows)) allOrders = directRows;
         } catch {}
         if (!allOrders.length) {
@@ -180,9 +179,8 @@ export default async function handler(req, res) {
           };
 
           try {
-            await supabaseRequest(`orders?id=eq.${encodeURIComponent(matched.id)}`, {
+            await phoneDbRequest(`/orders/${encodeURIComponent(matched.id)}`, {
               method: "PATCH",
-              headers: { Prefer: "return=representation" },
               body: JSON.stringify(updatedFields),
             });
           } catch {}
@@ -218,13 +216,9 @@ export default async function handler(req, res) {
       // Try dedicated orders table first, fall back to store_documents
       let saved = false;
       try {
-        await supabaseRequest("orders", {
+        await phoneDbRequest("/orders", {
           method: "POST",
-          headers: { Prefer: "return=representation" },
-          body: JSON.stringify({
-            ...newOrder,
-            items: JSON.stringify(items),
-          }),
+          body: JSON.stringify(newOrder),
         });
         saved = true;
       } catch {
@@ -247,7 +241,7 @@ export default async function handler(req, res) {
       // 1. Admin listing all orders
       if (isAdmin(req) && !id) {
         try {
-          const directRows = await supabaseRequest("orders?order=created_at.desc&limit=100", { method: "GET" });
+          const directRows = await phoneDbRequest("/orders?limit=100");
           if (Array.isArray(directRows) && directRows.length > 0) {
             return sendJson(res, directRows, 200, NO_CACHE);
           }
@@ -261,12 +255,9 @@ export default async function handler(req, res) {
       // 2. Customer polling single order
       if (id) {
         try {
-          const directRows = await supabaseRequest(
-            `orders?id=eq.${encodeURIComponent(id)}&select=id,status,created_at`,
-            { method: "GET" }
-          );
-          if (directRows && directRows.length > 0) {
-            return sendJson(res, directRows[0], 200, NO_CACHE);
+          const foundDirect = await phoneDbRequest(`/orders?id=${encodeURIComponent(id)}`);
+          if (foundDirect && foundDirect.id) {
+            return sendJson(res, foundDirect, 200, NO_CACHE);
           }
         } catch {
           // Fallback
@@ -292,14 +283,11 @@ export default async function handler(req, res) {
         return sendJson(res, { error: "Invalid request" }, 400, NO_CACHE);
       }
 
-      let updated = false;
       try {
-        await supabaseRequest(`orders?id=eq.${encodeURIComponent(id)}`, {
+        await phoneDbRequest(`/orders/${encodeURIComponent(id)}`, {
           method: "PATCH",
-          headers: { Prefer: "return=representation" },
-          body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
+          body: JSON.stringify({ status }),
         });
-        updated = true;
       } catch {
         // Fallback
       }
