@@ -30,6 +30,28 @@ async function editOrSend(chatId, messageId, text, reply_markup, botToken) {
   );
 }
 
+const SHORTCUT_KEYBOARD = {
+  keyboard: [
+    [{ text: "🏠 Admin Panel" }, { text: "📦 Products" }],
+    [{ text: "✅ Verified Orders" }, { text: "⏳ Pending Orders" }],
+    [{ text: "🔐 Vault" }, { text: "🎟 Coupons" }],
+  ],
+  resize_keyboard: true,
+  is_persistent: true,
+};
+
+async function sendShortcutBar(chatId, botToken, text = "⌨️ Quick shortcuts ready below:") {
+  return tgCall(
+    "sendMessage",
+    {
+      chat_id: chatId,
+      text,
+      reply_markup: SHORTCUT_KEYBOARD,
+    },
+    botToken
+  );
+}
+
 async function showDashboard(chatId, botToken, messageId = null) {
   const [catalog, ordersRaw, vaultRaw] = await Promise.all([
     getCatalog(true),
@@ -641,7 +663,7 @@ export default async function handler(req, res) {
     const chatId = String(msg.chat.id);
     const text = String(msg.text || "").trim();
 
-    // ── /start binds admin chat ID and opens dashboard ──
+    // ── /start binds admin chat ID and sends persistent shortcut keyboard + dashboard ──
     if (text.startsWith("/start")) {
       if (!cfg.adminChatId || chatId === String(cfg.adminChatId)) {
         await saveTelegramConfig({
@@ -649,6 +671,7 @@ export default async function handler(req, res) {
           adminUsername: msg.from?.username || msg.from?.first_name || "Admin",
           state: null,
         });
+        await sendShortcutBar(chatId, botToken, "👑 Welcome to Premium Hub Admin! Quick buttons are pinned below:");
         await showDashboard(chatId, botToken);
         return sendJson(res, { ok: true, connected: true });
       }
@@ -665,19 +688,39 @@ export default async function handler(req, res) {
       return sendJson(res, { ok: true });
     }
 
-    if (text === "/admin" || text === "/menu") {
+    if (text === "/admin" || text === "/menu" || text === "🏠 Admin Panel") {
       await saveTelegramConfig({ state: null });
       await showDashboard(chatId, botToken);
       return sendJson(res, { ok: true });
     }
 
-    if (text === "/products") {
+    if (text === "/products" || text === "📦 Products") {
+      await saveTelegramConfig({ state: null });
       await showProductsList(chatId, botToken, 0);
       return sendJson(res, { ok: true });
     }
 
-    if (text === "/orders") {
+    if (text === "/orders" || text === "✅ Verified Orders") {
+      await saveTelegramConfig({ state: null });
       await showOrdersList(chatId, botToken, "confirmed");
+      return sendJson(res, { ok: true });
+    }
+
+    if (text === "⏳ Pending Orders") {
+      await saveTelegramConfig({ state: null });
+      await showOrdersList(chatId, botToken, "pending");
+      return sendJson(res, { ok: true });
+    }
+
+    if (text === "/vault" || text === "🔐 Vault") {
+      await saveTelegramConfig({ state: null });
+      await showVaultMenu(chatId, botToken);
+      return sendJson(res, { ok: true });
+    }
+
+    if (text === "/coupons" || text === "🎟 Coupons") {
+      await saveTelegramConfig({ state: null });
+      await showCouponsMenu(chatId, botToken);
       return sendJson(res, { ok: true });
     }
 
