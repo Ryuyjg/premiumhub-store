@@ -93,6 +93,10 @@ function App() {
   const [otpInput, setOtpInput] = useState("");
   const [otpConfirmation, setOtpConfirmation] = useState(null);
   const [otpSentTo, setOtpSentTo] = useState("");
+  const [otpQuotaExhausted, setOtpQuotaExhausted] = useState(false);
+  const [customerWhatsapp, setCustomerWhatsapp] = useState("");
+  const [whatsappInput, setWhatsappInput] = useState("");
+  const [whatsappError, setWhatsappError] = useState("");
   const [showSplash, setShowSplash] = useState(() => !currentRoute().startsWith("/admin"));
   const [splashFading, setSplashFading] = useState(false);
   const [timerTick, setTimerTick] = useState(() => Date.now());
@@ -111,6 +115,19 @@ function App() {
   useEffect(() => {
     const unsub = onAuthChange((u) => {
       setUser(u || null);
+      if (u?.phoneNumber) {
+        setCustomerWhatsapp(u.phoneNumber);
+      } else if (u?.uid) {
+        try {
+          const saved = localStorage.getItem(`ph-wa-${u.uid}`) || "";
+          setCustomerWhatsapp(saved);
+          setWhatsappInput(saved.replace(/^\+91/, ""));
+        } catch {
+          setCustomerWhatsapp("");
+        }
+      } else {
+        setCustomerWhatsapp("");
+      }
       setAuthLoading(false);
     });
     return () => unsub();
@@ -164,13 +181,16 @@ function App() {
     } catch (err) {
       const code = err?.code || "";
       if (code === "auth/operation-not-allowed") {
-        setAuthError("Phone OTP is not enabled yet in Firebase Console. Please use Google sign-in for now.");
+        setAuthError("Phone OTP is not enabled yet. Please continue with Google.");
+        setAuthMode("google");
+      } else if (code === "auth/quota-exceeded" || code === "auth/too-many-requests") {
+        setOtpQuotaExhausted(true);
+        setAuthMode("google");
+        setAuthError("Daily SMS OTP limit reached. Please continue with Google sign-in.");
       } else if (code === "auth/invalid-phone-number") {
         setAuthError("Please enter a valid mobile number.");
-      } else if (code === "auth/too-many-requests") {
-        setAuthError("Too many OTP requests. Please wait a minute and try again.");
       } else {
-        setAuthError(err?.message || "Could not send OTP. Please try again.");
+        setAuthError(err?.message || "Could not send OTP. Please try again or use Google sign-in.");
       }
     } finally {
       setAuthBusy(false);
@@ -342,7 +362,22 @@ function App() {
     });
     return true;
   };
-  const props = { store, ctx, cartLines, cart, setCart, addToCart, navigate, goBack, updateStore, adminAuthed, setAdminAuthed, dataStatus, saveStatus, setSaveStatus, setDataStatus, timerTick, isCatalogLoading, user, onSignIn: handleGoogleSignIn, onSignOut: handleGoogleSignOut };
+  const handleSaveWhatsapp = (e) => {
+    e.preventDefault();
+    setWhatsappError("");
+    const digits = whatsappInput.replace(/\D/g, "");
+    if (digits.length !== 10) {
+      setWhatsappError("Please enter a valid 10-digit WhatsApp number.");
+      return;
+    }
+    const formatted = `+91${digits}`;
+    try {
+      if (user?.uid) localStorage.setItem(`ph-wa-${user.uid}`, formatted);
+    } catch {}
+    setCustomerWhatsapp(formatted);
+  };
+
+  const props = { store, ctx, cartLines, cart, setCart, addToCart, navigate, goBack, updateStore, adminAuthed, setAdminAuthed, dataStatus, saveStatus, setSaveStatus, setDataStatus, timerTick, isCatalogLoading, user, customerWhatsapp, onSignIn: handleGoogleSignIn, onSignOut: handleGoogleSignOut };
 
   const availableMarqueeItems = useMemo(
     () =>
@@ -408,14 +443,18 @@ function App() {
                   </svg>
                   <span>{authBusy ? "Signing in..." : "Continue with Google"}</span>
                 </button>
-                <div className="ph-login-or" aria-hidden="true"><span>or</span></div>
-                <button
-                  type="button"
-                  className="ph-login-phone-toggle"
-                  onClick={() => { setAuthError(""); setAuthMode("phone"); }}
-                >
-                  Continue with Mobile OTP
-                </button>
+                {!otpQuotaExhausted && (
+                  <>
+                    <div className="ph-login-or" aria-hidden="true"><span>or</span></div>
+                    <button
+                      type="button"
+                      className="ph-login-phone-toggle"
+                      onClick={() => { setAuthError(""); setAuthMode("phone"); }}
+                    >
+                      Continue with Mobile OTP
+                    </button>
+                  </>
+                )}
               </div>
             ) : (
               <div className="ph-login-methods">
@@ -484,6 +523,54 @@ function App() {
             <span className="ph-dot" aria-hidden="true">·</span>
             <span>Secure Google Sign-In</span>
           </footer>
+        </div>
+      );
+    }
+
+    // Logged in with Google without a phone number -> ask for WhatsApp number once
+    if (user && !user.phoneNumber && !customerWhatsapp) {
+      return (
+        <div className="ph-login-screen">
+          <div className="ph-login-bg" aria-hidden="true" />
+          <header className="ph-login-topbar">
+            <div className="ph-login-brand">
+              <img src={brandLogo} alt={brandName} width="32" height="32" />
+              <span>{brandName}</span>
+            </div>
+            <button type="button" className="ph-login-link-btn" onClick={handleGoogleSignOut}>
+              Sign out
+            </button>
+          </header>
+
+          <main className="ph-login-hero">
+            <h1 className="ph-login-title" style={{ fontSize: "clamp(30px, 6.2vw, 48px)" }}>
+              Enter your
+              <span>WhatsApp number.</span>
+            </h1>
+            <p className="ph-login-subtitle">
+              Your credentials and order updates will be sent to this WhatsApp number, so please make sure you enter your correct WhatsApp number.
+            </p>
+            <div className="ph-login-methods">
+              <form className="ph-phone-form" onSubmit={handleSaveWhatsapp}>
+                <div className="ph-phone-input-wrap">
+                  <span className="ph-phone-prefix">+91</span>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    placeholder="10-digit WhatsApp number"
+                    value={whatsappInput}
+                    onChange={(e) => setWhatsappInput(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                    maxLength={10}
+                    autoFocus
+                  />
+                </div>
+                <button type="submit" className="ph-login-otp-submit">
+                  Save &amp; Continue
+                </button>
+              </form>
+              {whatsappError && <p className="ph-login-error" role="alert">{whatsappError}</p>}
+            </div>
+          </main>
         </div>
       );
     }
@@ -1235,7 +1322,7 @@ function UpiPaymentCheckout({ cartLines, total, user, onSuccess, onCancel }) {
           price: i.lineTotal,
         })),
         total: payableTotal,
-        customerName: user?.displayName || user?.email || "Customer",
+        customerName: `${user?.displayName || user?.email || "Customer"}${user?.phoneNumber || (user?.uid && localStorage.getItem(`ph-wa-${user.uid}`)) ? ` (${user?.phoneNumber || localStorage.getItem(`ph-wa-${user.uid}`)})` : ""}`,
         customerEmail: user?.email || null,
         customerUid: user?.uid || null,
         upiApp: isMobile ? "mobile_upi" : "qr_scan",
