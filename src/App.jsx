@@ -297,7 +297,7 @@ function App() {
           <div className="ph-splash-inner">
             <div className="ph-splash-glow" aria-hidden="true" />
             <img src={brandLogo} alt={brandName} className="ph-splash-logo" width="120" height="120" />
-            <p className="ph-splash-tagline">{store.settings?.tagline || "More Than Subscriptions"}</p>
+            <SplashTypewriter text="More Than Just Subscriptions" />
           </div>
         </div>
       );
@@ -375,6 +375,37 @@ function App() {
       )}
       {!route.startsWith("/admin") && <Footer settings={store.settings} />}
     </div>
+  );
+}
+
+function SplashTypewriter({ text = "More Than Just Subscriptions" }) {
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    let intervalId;
+    const startTimer = setTimeout(() => {
+      intervalId = setInterval(() => {
+        setCount((prev) => {
+          if (prev >= text.length) {
+            clearInterval(intervalId);
+            return prev;
+          }
+          return prev + 1;
+        });
+      }, 72);
+    }, 450);
+
+    return () => {
+      clearTimeout(startTimer);
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [text]);
+
+  return (
+    <p className="ph-splash-tagline" aria-label={text}>
+      <span className="ph-type-text">{text.slice(0, count)}</span>
+      <span className="ph-type-caret" aria-hidden="true" />
+    </p>
   );
 }
 

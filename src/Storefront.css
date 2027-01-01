@@ -316,12 +316,32 @@ html:has(.storefront), body:has(.storefront) { overflow-x: clip; }
 .ph-splash-tagline {
   position: relative;
   margin: 0;
+  min-height: 1.5em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: #f4f4f5;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Outfit', monospace;
-  font-size: clamp(14px, 3.6vw, 18px);
+  font-size: clamp(13.5px, 3.6vw, 18px);
   font-weight: 500;
-  letter-spacing: 0.12em;
-  animation: phSplashTextIn 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+.ph-type-text {
+  white-space: pre-wrap;
+}
+.ph-type-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.15em;
+  margin-left: 4px;
+  background: #3b82f6;
+  border-radius: 1px;
+  animation: phCaretBlink 0.78s step-end infinite;
+}
+@keyframes phCaretBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
 }
 @keyframes phSplashLogoIn {
   from { opacity: 0; transform: scale(0.86) translateY(8px); }
