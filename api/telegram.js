@@ -1,6 +1,17 @@
 import { getCatalog, phoneDbRequest, readJson, saveCatalog, sendJson } from "./_shared.js";
 import { escapeHtml, getTelegramConfig, saveTelegramConfig, sendVerifiedOrderAlert, tgCall } from "./_telegram.js";
 
+const ALLOWED_ADMIN_USERNAME = "ogaveron";
+
+function isAllowedAdmin(fromUser, chatId, cfg) {
+  const username = String(fromUser?.username || "").toLowerCase();
+  if (username === ALLOWED_ADMIN_USERNAME) return true;
+  if (!username && cfg?.adminChatId && String(cfg.adminUsername || "").toLowerCase() === ALLOWED_ADMIN_USERNAME && String(chatId) === String(cfg.adminChatId)) {
+    return true;
+  }
+  return false;
+}
+
 function extractOrderId(text = "") {
   const match = String(text).match(/\b(ORD-[A-Z0-9-]+)\b/i);
   return match ? match[1].toUpperCase() : null;
@@ -390,8 +401,8 @@ export default async function handler(req, res) {
 
       await tgCall("answerCallbackQuery", { callback_query_id: cq.id }, botToken);
 
-      if (cfg.adminChatId && chatId !== String(cfg.adminChatId)) {
-        return sendJson(res, { ok: true, ignored: true });
+      if (!isAllowedAdmin(cq.from, chatId, cfg)) {
+        return sendJson(res, { ok: true, ignored: "Unauthorized user" });
       }
 
       if (data === "adm:home") {
@@ -663,23 +674,29 @@ export default async function handler(req, res) {
     const chatId = String(msg.chat.id);
     const text = String(msg.text || "").trim();
 
-    // ── /start binds admin chat ID and sends persistent shortcut keyboard + dashboard ──
-    if (text.startsWith("/start")) {
-      if (!cfg.adminChatId || chatId === String(cfg.adminChatId)) {
-        await saveTelegramConfig({
-          adminChatId: chatId,
-          adminUsername: msg.from?.username || msg.from?.first_name || "Admin",
-          state: null,
-        });
-        await sendShortcutBar(chatId, botToken, "👑 Welcome to Premium Hub Admin! Quick buttons are pinned below:");
-        await showDashboard(chatId, botToken);
-        return sendJson(res, { ok: true, connected: true });
-      }
-      return sendJson(res, { ok: true, ignored: "Already bound to another admin" });
+    // ── Strict private access: ONLY @ogaveron is allowed ──
+    if (!isAllowedAdmin(msg.from, chatId, cfg)) {
+      await tgCall(
+        "sendMessage",
+        {
+          chat_id: chatId,
+          text: "Access denied. This bot is private.",
+        },
+        botToken
+      );
+      return sendJson(res, { ok: true, ignored: "Unauthorized user" });
     }
 
-    if (!cfg.adminChatId || chatId !== String(cfg.adminChatId)) {
-      return sendJson(res, { ok: true, ignored: "Unauthorized chat" });
+    // ── /start binds @ogaveron chat ID and sends persistent shortcut keyboard + dashboard ──
+    if (text.startsWith("/start")) {
+      await saveTelegramConfig({
+        adminChatId: chatId,
+        adminUsername: "ogaveron",
+        state: null,
+      });
+      await sendShortcutBar(chatId, botToken, "👑 Welcome to Premium Hub Admin! Quick buttons are pinned below:");
+      await showDashboard(chatId, botToken);
+      return sendJson(res, { ok: true, connected: true });
     }
 
     if (text === "/cancel") {
