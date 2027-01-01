@@ -289,7 +289,7 @@ function App() {
     [ctx.products]
   );
 
-  const brandLogo = "/logo-icon-transparent.png";
+  const brandLogo = "/logo-icon-transparent.png?v=3";
   const brandName = store.settings?.siteName || "Premium Hub";
 
   if (!route.startsWith("/admin")) {
