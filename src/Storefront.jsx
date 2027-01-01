@@ -11,6 +11,8 @@ export function Icon({ name, size = 20 }) {
     chat: <><path d="M21 11.5a9 9 0 0 1-13 8L3 21l1.5-5A9 9 0 1 1 21 11.5Z" /><path d="M8 9h8M8 13h5" /></>,
     check: <path d="m5 12 4 4L19 6" />,
     close: <path d="m6 6 12 12M6 18 18 6" />,
+    track: <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>,
+    shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.arrow}</svg>;
 }
@@ -27,7 +29,9 @@ export function StoreHeader({ settings, cartCount, navigate, goBack, route }) {
           </button>
         </div>
         <nav className="shop-nav" aria-label="Main navigation">
-          <a className="header-help" href={whatsappUrl(settings, "Hello Premium Hub, I need help with a subscription.")} target="_blank" rel="noopener noreferrer" aria-label="Get help on WhatsApp"><Icon name="chat" size={20} /><span>Help</span></a>
+          <button type="button" className={`header-nav-link${route === "/offers" ? " active" : ""}`} onClick={() => navigate("/offers")}>Offers</button>
+          <button type="button" className={`header-nav-link${route === "/track" ? " active" : ""}`} onClick={() => navigate("/track")}><Icon name="track" size={16} /><span>Track Order</span></button>
+          <a className="header-help" href={whatsappUrl(settings, "Hello Premium Hub, I need help with a subscription.")} target="_blank" rel="noopener noreferrer" aria-label="Get help on WhatsApp"><Icon name="chat" size={18} /><span>Help</span></a>
           <button className="shop-bag" onClick={() => navigate("/cart")} aria-label={`Cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}`}><Icon name="bag" size={18} /><span>Cart</span><b>{cartCount}</b></button>
         </nav>
       </div>
@@ -55,10 +59,31 @@ export function Catalog({ ctx, settings, addToCart, cart = [], navigate, isCatal
   const reset = () => { setQuery(""); setCategory("all"); };
   return (
     <section className="shop-container shop-catalog" id="subscriptions">
-      <div className="catalog-heading">
-        <div><h1>{page ? "All subscriptions" : "Shop subscriptions"}</h1><p>Choose a plan. Add to cart. Order on WhatsApp.</p></div>
-        <button className="offers-link" onClick={() => navigate("/offers")}>Offers <Icon name="arrow" size={16} /></button>
-      </div>
+      {!page ? (
+        <div className="store-hero">
+          <div className="store-hero-main">
+            <span className="hero-live-pill"><i aria-hidden="true" /> Instant UPI Auto-Verify &middot; 100% Warranty</span>
+            <h1>Genuine Digital Subscriptions, Delivered in Seconds.</h1>
+            <p>Upgrade your OTT, AI &amp; creator tools at unbeatable prices. Pay via BHIM, GPay, PhonePe or Paytm with automatic verification and full-duration replacement warranty.</p>
+            <div className="store-hero-actions">
+              <a href="#catalog-search" className="hero-primary-btn" onClick={(e) => { e.preventDefault(); document.getElementById("catalog-search")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>Browse Subscriptions <Icon name="arrow" size={16} /></a>
+              <button type="button" className="hero-secondary-btn" onClick={() => navigate("/offers")}>Hot Deals</button>
+              <button type="button" className="hero-secondary-btn" onClick={() => navigate("/track")}>Track Order</button>
+            </div>
+          </div>
+          <div className="store-trust-strip" aria-label="Store guarantees">
+            <div className="trust-item"><span>⚡</span><div><strong>Auto UPI Confirm</strong><small>Instant verification via QR</small></div></div>
+            <div className="trust-item"><span>🛡️</span><div><strong>Full Plan Warranty</strong><small>100% replacement guarantee</small></div></div>
+            <div className="trust-item"><span>💳</span><div><strong>₹0 Platform Fee</strong><small>No hidden checkout charges</small></div></div>
+            <div className="trust-item"><span>💬</span><div><strong>WhatsApp Support</strong><small>Fast activation &amp; help</small></div></div>
+          </div>
+        </div>
+      ) : (
+        <div className="catalog-heading">
+          <div><h1>All subscriptions</h1><p>Choose a plan, add to cart, and verify instantly via UPI.</p></div>
+          <button className="offers-link" onClick={() => navigate("/offers")}>Offers <Icon name="arrow" size={16} /></button>
+        </div>
+      )}
       {!page && <OfferHighlight offers={ctx.activeOffers} ctx={ctx} addToCart={addToCart} navigate={navigate} />}
       <div className="shop-search">
         <Icon name="search" size={21} />
@@ -194,12 +219,23 @@ export function StoreProductCard({ product, category, addToCart, cart = [], navi
     if (onPlanChange) onPlanChange(id);
     setAdded(false);
   };
+  const discountPct = selected && Number(selected.originalPrice) > Number(selected.price)
+    ? Math.round(((Number(selected.originalPrice) - Number(selected.price)) / Number(selected.originalPrice)) * 100)
+    : 0;
   return (
     <article className={`shop-product${soldOut ? " unavailable" : ""}`}>
+      <div className="product-card-top">
+        <span className="product-cat-tag">{category?.name?.replace(/ Subscriptions| Tools| & Utilities/g, "") || "Digital"}</span>
+        <span className={`product-stock-pill${soldOut ? " out" : ""}`}>
+          <i aria-hidden="true" /> {soldOut ? "Sold out" : "Instant"}
+        </span>
+      </div>
       <div className="product-identity">
-        <img src={product.image} alt="" width="48" height="48" loading="lazy" decoding="async" />
-        <div><button className="product-name" onClick={() => navigate(`/products/${product.slug}`)}>{product.name}</button><p>{product.shortDescription || category?.name || "Digital subscription"}</p></div>
-        {soldOut && <span className="sold-out-label">Sold out</span>}
+        <img src={product.image} alt="" width="50" height="50" loading="lazy" decoding="async" />
+        <div>
+          <button className="product-name" onClick={() => navigate(`/products/${product.slug}`)}>{product.name}</button>
+          <p>{product.shortDescription || category?.name || "Digital subscription"}</p>
+        </div>
       </div>
       <div className="product-plan" role="radiogroup" aria-label={`${product.name} plan`}>
         {variations.length ? variations.map(v => {
@@ -223,7 +259,14 @@ export function StoreProductCard({ product, category, addToCart, cart = [], navi
         }) : <span className="no-plans">No plans available</span>}
       </div>
       <div className="product-bottom">
-        <div className="product-price"><strong>{selected ? money(selected.price) : "—"}</strong><small aria-live="polite">{inCart > 0 ? `${inCart} in cart` : selected?.name || ""}</small></div>
+        <div className="product-price">
+          <div className="product-price-line">
+            <strong>{selected ? money(selected.price) : "—"}</strong>
+            {selected && Number(selected.originalPrice) > Number(selected.price) && <s>{money(selected.originalPrice)}</s>}
+            {discountPct > 0 && <em className="product-save-tag">{discountPct}% OFF</em>}
+          </div>
+          <small aria-live="polite">{inCart > 0 ? `${inCart} in cart` : selected?.name || ""}</small>
+        </div>
         <button className={added ? "add-cart-button added" : "add-cart-button"} disabled={!canAdd} onClick={add} aria-label={`Add ${product.name} ${selected?.name || ""} to cart`}>
           {added ? <><Icon name="check" size={17} /> Added</> : soldOut ? "Sold out" : canAdd ? <><span className="add-symbol">+</span> Add to cart</> : "In cart"}
         </button>

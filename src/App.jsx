@@ -232,9 +232,10 @@ function App() {
           {route.startsWith("/products/") && <Products {...props} slug={route.split("/")[2]} />}
           {route.startsWith("/categories") && <Categories {...props} slug={route.split("/")[2]} />}
           {route === "/offers" && <Offers {...props} />}
+          {route === "/track" && <TrackOrder navigate={navigate} />}
           {route === "/cart" && <Cart {...props} />}
           {route.startsWith("/admin") && <Admin {...props} />}
-          {!(["/", "/products", "/categories", "/offers", "/cart"].includes(route) || route.startsWith("/products/") || route.startsWith("/categories/") || route.startsWith("/admin")) && <Empty title="Page not found" action={() => navigate("/")} />}
+          {!(["/", "/products", "/categories", "/offers", "/track", "/cart"].includes(route) || route.startsWith("/products/") || route.startsWith("/categories/") || route.startsWith("/admin")) && <Empty title="Page not found" action={() => navigate("/")} />}
         </RouteErrorBoundary>
       </main>
       {showStickyCart && (
@@ -870,7 +871,12 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
     })
       .then((res) => res.json())
       .then((data) => {
-        if (active && data.id) setOrderId(data.id);
+        if (active && data.id) {
+          setOrderId(data.id);
+          try {
+            localStorage.setItem("premium-hub-last-order", data.id);
+          } catch {}
+        }
       })
       .catch((err) => console.error("Auto order creation error:", err));
 
@@ -1359,6 +1365,135 @@ function Cart({ cartLines, setCart, store, goBack }) {
     </section>
   );
 }
+function TrackOrder({ navigate }) {
+  const [queryId, setQueryId] = useState(() => {
+    try {
+      return localStorage.getItem("premium-hub-last-order") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const lookup = async (targetId) => {
+    const clean = String(targetId || "").trim();
+    if (!clean) {
+      setError("Please enter your Order ID (e.g. ORD-...).");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    setOrder(null);
+    try {
+      const res = await fetch(`/api/orders?id=${encodeURIComponent(clean)}`, { cache: "no-store" });
+      if (!res.ok) {
+        setError("Order not found. Double-check your Order ID or message us on WhatsApp.");
+        return;
+      }
+      const data = await res.json();
+      setOrder(data);
+    } catch {
+      setError("Unable to reach server right now. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (queryId) lookup(queryId);
+  }, []);
+
+  const items = useMemo(() => {
+    if (!order?.items) return [];
+    if (Array.isArray(order.items)) return order.items;
+    try {
+      return JSON.parse(order.items);
+    } catch {
+      return [];
+    }
+  }, [order]);
+
+  return (
+    <section className="section page-top" style={{ maxWidth: 680 }}>
+      <div style={{ background: "#fff", border: "1px solid #e3e7ed", borderRadius: 16, padding: "24px 22px" }}>
+        <span className="pill">ORDER TRACKING</span>
+        <h1 style={{ margin: "10px 0 6px" }}>Track Your Order &amp; Receipt</h1>
+        <p style={{ margin: "0 0 18px", fontSize: 13.5 }}>
+          Enter your Order Ref (e.g. <code>ORD-...</code>) to check live UPI verification status and download your warranty receipt.
+        </p>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            lookup(queryId);
+          }}
+          style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
+        >
+          <input
+            type="text"
+            value={queryId}
+            onChange={(e) => setQueryId(e.target.value)}
+            placeholder="Enter Order ID (ORD-...)"
+            style={{ flex: "1 1 220px", padding: "11px 14px", borderRadius: 9, border: "1px solid #cbd5e1", fontSize: 14 }}
+          />
+          <button
+            type="submit"
+            disabled={loading}
+            style={{ padding: "11px 18px", borderRadius: 9, background: "#2563eb", color: "#fff", border: 0, fontWeight: 700, fontSize: 13.5 }}
+          >
+            {loading ? "Checking..." : "Track Order"}
+          </button>
+        </form>
+
+        {error && (
+          <div style={{ marginTop: 14, padding: "10px 12px", background: "#fef2f2", color: "#b91c1c", border: "1px solid #fecaca", borderRadius: 9, fontSize: 13 }}>
+            {error}
+          </div>
+        )}
+
+        {order && (
+          <div style={{ marginTop: 20 }}>
+            {order.status === "confirmed" ? (
+              <OrderCompletedClaimScreen
+                orderId={order.id}
+                items={items}
+                total={order.total || 0}
+                onBackToStore={() => navigate("/")}
+              />
+            ) : (
+              <div style={{ padding: 16, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <strong>{order.id}</strong>
+                  <span className={`order-status-badge order-status-${order.status}`}>{order.status}</span>
+                </div>
+                {order.total ? <p style={{ margin: "8px 0 4px", fontSize: 14 }}>Amount: <strong>{money(order.total)}</strong></p> : null}
+                <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "#64748b" }}>
+                  {order.status === "pending"
+                    ? "Waiting for UPI payment confirmation. If you already paid, tap Refresh or message us on WhatsApp."
+                    : "This order was declined or expired. Please contact support on WhatsApp."}
+                </p>
+                <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+                  <button type="button" onClick={() => lookup(order.id)} className="hero-secondary-btn">🔄 Refresh Status</button>
+                  <a
+                    href={`https://wa.me/${SUPPORT_PHONE_CLEAN}?text=${encodeURIComponent(`Hello Premium Hub, please check my order ${order.id}`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hero-primary-btn"
+                  >
+                    Chat on WhatsApp
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function Admin({ store, updateStore, adminAuthed, setAdminAuthed, saveStatus, setSaveStatus }) {
   const [tab, setTab] = useState("orders");
   const [pendingCount, setPendingCount] = useState(0);

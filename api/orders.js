@@ -266,7 +266,20 @@ export default async function handler(req, res) {
         const docOrders = await getOrdersFromDocs();
         const found = docOrders.find((o) => o.id === id);
         if (found) {
-          return sendJson(res, { id: found.id, status: found.status, created_at: found.created_at }, 200, NO_CACHE);
+          return sendJson(
+            res,
+            {
+              id: found.id,
+              status: found.status,
+              items: found.items || [],
+              total: found.total,
+              utr: found.utr || null,
+              created_at: found.created_at,
+              verified_at: found.verified_at || null,
+            },
+            200,
+            NO_CACHE
+          );
         }
 
         return sendJson(res, { error: "Order not found" }, 404, NO_CACHE);
