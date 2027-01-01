@@ -8,7 +8,7 @@ import { PhonePeLogo, GPayLogo, PaytmLogo, BhimLogo, UpiLogo } from "./UpiLogos"
 import { playSuccessChime, triggerPaymentConfetti } from "./celebration";
 import { Catalog, DescriptionFeaturesBox, Icon, StoreHeader, StoreHome, StoreOffers, StoreProductCard } from "./Storefront";
 import { money, stockNumber, stockLimit, isAvailable, stockText, hasAvailableVariation, whatsappUrl } from "./storefrontUtils";
-import { onAuthChange, sendPhoneOtp, signInWithGoogle, signOutUser, verifyPhoneOtp } from "./firebase";
+import { onAuthChange, signInWithGoogle, signOutUser } from "./firebase";
 import { OrderChatModal, VaultAdmin } from "./OrderDeliveryChat";
 
 const STORE_KEY = "premium-hub-store-v2";
@@ -115,14 +115,17 @@ function App() {
   }, [showSplash]);
 
   useEffect(() => {
+    let active = true;
     const unsub = onAuthChange((u) => {
-      setUser(u || null);
+      if (!active) return;
       if (u?.uid) {
+        setUser(u);
         setProfileLoading(true);
         setAuthLoading(false);
         fetch(`/api/customer?uid=${encodeURIComponent(u.uid)}`, { cache: "no-store" })
           .then((r) => (r.ok ? r.json() : null))
           .then((profile) => {
+            if (!active) return;
             const wa = u.phoneNumber || profile?.whatsapp || "";
             setCustomerWhatsapp(wa);
             setWhatsappInput(wa.replace(/^\+91/, ""));
@@ -135,20 +138,56 @@ function App() {
             setCartLoadedUid(u.uid);
           })
           .catch(() => {
+            if (!active) return;
             setCustomerWhatsapp(u.phoneNumber || "");
             setCart([]);
             setCartLoadedUid(u.uid);
           })
-          .finally(() => setProfileLoading(false));
+          .finally(() => {
+            if (active) setProfileLoading(false);
+          });
       } else {
-        setCustomerWhatsapp("");
-        setCart([]);
-        setCartLoadedUid(null);
-        setProfileLoading(false);
-        setAuthLoading(false);
+        // Check free SIM OTP persisted session cookie before showing login gate
+        fetch("/api/otp", { credentials: "include", cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((sess) => {
+            if (!active) return;
+            if (sess?.authenticated && sess.user?.uid) {
+              setUser(sess.user);
+              setCustomerWhatsapp(sess.user.whatsapp || sess.user.phoneNumber || "");
+              const remoteCart = Array.isArray(sess.user.cart) ? sess.user.cart : [];
+              setCart(
+                remoteCart
+                  .filter((item) => item && typeof item.productId === "string" && typeof item.variationId === "string" && Number.isFinite(Number(item.quantity)) && Number(item.quantity) >= 1)
+                  .map((item) => ({ ...item, quantity: Math.floor(Number(item.quantity)) }))
+              );
+              setCartLoadedUid(sess.user.uid);
+            } else {
+              setUser(null);
+              setCustomerWhatsapp("");
+              setCart([]);
+              setCartLoadedUid(null);
+            }
+          })
+          .catch(() => {
+            if (!active) return;
+            setUser(null);
+            setCustomerWhatsapp("");
+            setCart([]);
+            setCartLoadedUid(null);
+          })
+          .finally(() => {
+            if (active) {
+              setProfileLoading(false);
+              setAuthLoading(false);
+            }
+          });
       }
     });
-    return () => unsub();
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   const handleGoogleSignIn = async () => {
@@ -173,7 +212,17 @@ function App() {
 
   const handleGoogleSignOut = async () => {
     try {
-      await signOutUser();
+      await fetch("/api/otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "logout" }),
+      }).catch(() => {});
+      await signOutUser().catch(() => {});
+      setUser(null);
+      setCustomerWhatsapp("");
+      setCart([]);
+      setCartLoadedUid(null);
       setOtpConfirmation(null);
       setOtpInput("");
       setAuthMode("google");
@@ -185,37 +234,33 @@ function App() {
   const handleSendOtp = async (e) => {
     e?.preventDefault();
     setAuthError("");
-    const digits = phoneInput.replace(/\D/g, "");
-    if (digits.length < 10) {
+    const digits = phoneInput.replace(/\D/g, "").slice(-10);
+    if (digits.length !== 10) {
       setAuthError("Enter a valid 10-digit mobile number.");
       return;
     }
     setAuthBusy(true);
     try {
-      const { confirmation, phone } = await sendPhoneOtp(phoneInput, "ph-recaptcha-container");
-      setOtpConfirmation(confirmation);
-      setOtpSentTo(phone);
-      setOtpInput("");
-    } catch (err) {
-      const code = err?.code || "";
-      if (
-        code === "auth/billing-not-enabled" ||
-        code === "auth/operation-not-allowed" ||
-        code === "auth/quota-exceeded" ||
-        code === "auth/too-many-requests"
-      ) {
-        setOtpQuotaExhausted(true);
-        setAuthMode("google");
-        setAuthError(
-          code === "auth/quota-exceeded" || code === "auth/too-many-requests"
-            ? "Daily SMS OTP limit reached. Please continue with Google sign-in."
-            : "Mobile OTP is currently unavailable. Please continue with Google sign-in."
-        );
-      } else if (code === "auth/invalid-phone-number") {
-        setAuthError("Please enter a valid mobile number.");
-      } else {
-        setAuthError(err?.message || "Could not send OTP. Please try again or use Google sign-in.");
+      const res = await fetch("/api/otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "send", phone: digits }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 429 && /daily/i.test(data?.error || "")) {
+          setOtpQuotaExhausted(true);
+          setAuthMode("google");
+        }
+        setAuthError(data?.error || "Could not send OTP. Please try again.");
+        return;
       }
+      setOtpConfirmation({ phone: digits });
+      setOtpSentTo(data.phone || `+91${digits}`);
+      setOtpInput("");
+    } catch {
+      setAuthError("Could not reach OTP service. Please try Google sign-in.");
     } finally {
       setAuthBusy(false);
     }
@@ -223,7 +268,7 @@ function App() {
 
   const handleVerifyOtp = async (e) => {
     e?.preventDefault();
-    if (!otpConfirmation) return;
+    if (!otpConfirmation?.phone) return;
     setAuthError("");
     const clean = otpInput.replace(/\D/g, "");
     if (clean.length !== 6) {
@@ -232,19 +277,31 @@ function App() {
     }
     setAuthBusy(true);
     try {
-      await verifyPhoneOtp(otpConfirmation, clean);
+      const res = await fetch("/api/otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "verify", phone: otpConfirmation.phone, code: clean }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.user) {
+        setAuthError(data?.error || "Invalid OTP code. Please check and try again.");
+        return;
+      }
+      setUser(data.user);
+      setCustomerWhatsapp(data.user.whatsapp || data.user.phoneNumber || "");
+      const remoteCart = Array.isArray(data.user.cart) ? data.user.cart : [];
+      setCart(
+        remoteCart
+          .filter((item) => item && typeof item.productId === "string" && typeof item.variationId === "string" && Number.isFinite(Number(item.quantity)) && Number(item.quantity) >= 1)
+          .map((item) => ({ ...item, quantity: Math.floor(Number(item.quantity)) }))
+      );
+      setCartLoadedUid(data.user.uid);
       setOtpConfirmation(null);
       setOtpInput("");
       setPhoneInput("");
-    } catch (err) {
-      const code = err?.code || "";
-      if (code === "auth/invalid-verification-code") {
-        setAuthError("Invalid OTP code. Please check and try again.");
-      } else if (code === "auth/code-expired") {
-        setAuthError("OTP expired. Please request a new code.");
-      } else {
-        setAuthError("Could not verify OTP. Please try again.");
-      }
+    } catch {
+      setAuthError("Could not verify OTP. Please try again.");
     } finally {
       setAuthBusy(false);
     }
