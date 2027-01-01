@@ -290,9 +290,7 @@ function App() {
               className="auth-gate-logo"
             />
             <h1>{store.settings?.siteName || "Premium Hub"}</h1>
-            <p className="auth-gate-subtitle">
-              Sign in with your Google account to browse subscriptions, place orders, and access your warranty receipts.
-            </p>
+            <p className="auth-gate-subtitle">Welcome. Sign in to continue.</p>
             <button
               type="button"
               className="auth-gate-google-btn"
@@ -308,11 +306,7 @@ function App() {
               <span>{authBusy ? "Signing in..." : "Continue with Google"}</span>
             </button>
             {authError && <p className="auth-gate-error" role="alert">{authError}</p>}
-            <div className="auth-gate-trust">
-              <span>⚡ Instant Delivery</span>
-              <span>🛡️ Full Warranty</span>
-              <span>🔒 Secure Sign-In</span>
-            </div>
+            <p className="auth-gate-footnote">{store.settings?.tagline || "More Than Subscriptions"}</p>
           </div>
         </div>
       );
