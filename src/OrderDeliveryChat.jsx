@@ -10,15 +10,20 @@ function parseCredentialLines(body = "") {
   for (const block of blocks) {
     const em = block.match(/Email:\s*(.+)/i);
     const pw = block.match(/Password:\s*(.+)/i);
+    const loginMatch = block.match(/Login:\s*(.+)/i);
     if (em || pw) {
       const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
       const titleLine = lines.find((l) => /^\d+\.\s/.test(l)) || "Subscription Account";
-      const notesMatch = block.match(/Notes:\s*(.+)/i);
+      const notesMatch = block.match(/Profile\s*\/\s*PIN:\s*(.+)/i) || block.match(/Notes:\s*(.+)/i);
+      const rulesIdx = lines.findIndex((l) => /^Rules:/i.test(l));
+      const rulesText = rulesIdx >= 0 ? lines.slice(rulesIdx + 1).join("\n") : "";
       accounts.push({
         title: titleLine.replace(/^\d+\.\s*/, ""),
         email: em ? em[1].trim() : "",
         password: pw ? pw[1].trim() : "",
+        loginMode: loginMatch ? loginMatch[1].trim() : "",
         notes: notesMatch ? notesMatch[1].trim() : "",
+        rules: rulesText,
       });
     }
   }
@@ -153,7 +158,14 @@ export function OrderChatModal({ orderId, user, isAdminMode = false, onClose, ti
                             </button>
                           </div>
                         )}
-                        {acc.notes && <p className="ph-cred-notes">{acc.notes}</p>}
+                        {acc.loginMode && (
+                          <div className="ph-cred-row">
+                            <span>Login</span>
+                            <code>{acc.loginMode}</code>
+                          </div>
+                        )}
+                        {acc.notes && <p className="ph-cred-notes"><strong>Profile / PIN:</strong> {acc.notes}</p>}
+                        {acc.rules && <p className="ph-cred-notes" style={{ marginTop: 6, background: "#fef2f2", borderColor: "#fecaca", color: "#991b1b", whiteSpace: "pre-wrap" }}><strong>Rules:</strong>{"\n"}{acc.rules}</p>}
                       </div>
                     ))}
                     <small className="ph-chat-hint">Need help? Reply in this chat anytime.</small>
@@ -241,8 +253,8 @@ export function VaultAdmin({ store }) {
 
   const addSingle = async (e) => {
     e.preventDefault();
-    if (!selectedProduct || !selectedVariationId || !singleEmail.trim() || !singlePassword.trim()) {
-      flash("Select a product/plan and enter email + password.");
+    if (!selectedProduct || !selectedVariationId || !singleEmail.trim()) {
+      flash("Select a product/plan and enter the email or username.");
       return;
     }
     const variation = variations.find((v) => v.id === selectedVariationId);
@@ -278,28 +290,29 @@ export function VaultAdmin({ store }) {
   const addBulk = async () => {
     const lines = bulkText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     if (!selectedProduct || !selectedVariationId || !lines.length) {
-      flash("Paste lines formatted as email:password or email:password:notes");
+      flash("Paste one account per line: email, email:password, or email::Profile/PIN");
       return;
     }
     const variation = variations.find((v) => v.id === selectedVariationId);
     const parsed = lines
       .map((line) => {
         const parts = line.split(":");
-        if (parts.length < 2) return null;
+        const email = (parts[0] || "").trim();
+        if (!email) return null;
         return {
           product_id: selectedProduct.id,
           variation_id: selectedVariationId,
           product_name: selectedProduct.name,
           variation_name: variation?.name || "",
-          email: parts[0].trim(),
-          password: parts[1].trim(),
+          email,
+          password: (parts[1] || "").trim(),
           notes: parts.slice(2).join(":").trim(),
         };
       })
       .filter(Boolean);
 
     if (!parsed.length) {
-      flash("No valid email:password lines found.");
+      flash("No valid account lines found.");
       return;
     }
 
@@ -381,7 +394,7 @@ export function VaultAdmin({ store }) {
 
         <form className="ph-vault-single" onSubmit={addSingle}>
           <input type="text" placeholder="Email / Username" value={singleEmail} onChange={(e) => setSingleEmail(e.target.value)} />
-          <input type="text" placeholder="Password" value={singlePassword} onChange={(e) => setSinglePassword(e.target.value)} />
+          <input type="text" placeholder="Password (leave blank for OTP)" value={singlePassword} onChange={(e) => setSinglePassword(e.target.value)} />
           <input type="text" placeholder="Profile / PIN / Notes (optional)" value={singleNotes} onChange={(e) => setSingleNotes(e.target.value)} />
           <button type="submit" disabled={saving}>+ Add Account</button>
         </form>
@@ -389,7 +402,7 @@ export function VaultAdmin({ store }) {
         <div className="ph-vault-bulk">
           <textarea
             rows={3}
-            placeholder={"Bulk paste (one per line):\nuser1@gmail.com:pass123:Profile 1 PIN 1234\nuser2@gmail.com:pass456"}
+            placeholder={"Bulk paste (one per line):\nnetflix1@gmail.com (OTP code mode — reply code in Telegram)\nnetflix2@gmail.com::Profile 2 PIN 4444\nuser@gmail.com:pass123:Profile 1 PIN 1234"}
             value={bulkText}
             onChange={(e) => setBulkText(e.target.value)}
           />
@@ -430,7 +443,7 @@ export function VaultAdmin({ store }) {
                 <strong>{acc.product_name || acc.product_id}</strong>
                 <span> &middot; {acc.variation_name || acc.variation_id}</span>
                 <div className="ph-vault-creds">
-                  <code>{acc.email}</code> / <code>{acc.password}</code>
+                  <code>{acc.email}</code> {acc.password ? <>/ <code>{acc.password}</code></> : <small style={{ color: "#2563eb", fontWeight: 700 }}>&middot; OTP Sign-in Code</small>}
                   {acc.notes ? <small> ({acc.notes})</small> : null}
                 </div>
                 {acc.assigned_order_id && (
