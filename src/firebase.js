@@ -1,9 +1,10 @@
 import { initializeApp } from "firebase/app";
 import {
-  getAuth,
-  GoogleAuthProvider,
+  initializeAuth,
+  indexedDBLocalPersistence,
   browserLocalPersistence,
-  setPersistence,
+  browserPopupRedirectResolver,
+  GoogleAuthProvider,
   signInWithPopup,
   signOut,
   onAuthStateChanged,
@@ -19,16 +20,13 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+export const auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+  popupRedirectResolver: browserPopupRedirectResolver,
+});
 const googleProvider = new GoogleAuthProvider();
 
-// Keep users signed in across refreshes and browser restarts until they explicitly sign out
-setPersistence(auth, browserLocalPersistence).catch((err) => {
-  console.warn("Could not enable local auth persistence:", err?.message || err);
-});
-
 export async function signInWithGoogle() {
-  await setPersistence(auth, browserLocalPersistence).catch(() => {});
   const result = await signInWithPopup(auth, googleProvider);
   return result.user;
 }
