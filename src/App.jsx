@@ -1598,8 +1598,6 @@ function UpiPaymentCheckout({ cartLines, total, user, onSuccess, onCancel }) {
     );
   }
 
-  const shouldShowQr = !isMobile || showQrOnMobile;
-
   return (
     <div className="upi-checkout">
       <div className="upi-checkout-header">
@@ -1621,91 +1619,81 @@ function UpiPaymentCheckout({ cartLines, total, user, onSuccess, onCancel }) {
         </div>
       </div>
 
-      {shouldShowQr && (
-        <div className="upi-qr-card">
-          <div className="upi-qr-image-wrap">
-            {qrCodeDataUrl ? (
-              <img src={qrCodeDataUrl} alt="UPI QR Code" className="upi-qr-img" />
-            ) : (
-              <div style={{ width: 210, height: 210, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <span>Generating secure QR...</span>
-              </div>
-            )}
-            <span className="upi-qr-badge">{formatPayable(payableTotal)}</span>
-          </div>
-
-          <p className="upi-qr-hint">Scan with any UPI app to pay</p>
-          <p className="upi-qr-subtext">PhonePe, Google Pay, Paytm, CRED or BHIM</p>
-
-          <div className="upi-vpa-copy-row">
-            <span>UPI ID: <strong>{UPI_ID}</strong></span>
-            <button type="button" className="upi-vpa-copy-btn" onClick={copyVpa}>
-              {copiedVpa ? "Copied!" : "Copy"}
-            </button>
-          </div>
+      <div className="upi-qr-card">
+        <div className="upi-qr-image-wrap">
+          {qrCodeDataUrl ? (
+            <img src={qrCodeDataUrl} alt="UPI QR Code" className="upi-qr-img" />
+          ) : (
+            <div style={{ width: 210, height: 210, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <span>Generating secure QR...</span>
+            </div>
+          )}
+          <span className="upi-qr-badge">{formatPayable(payableTotal)}</span>
         </div>
-      )}
 
-      <div>
-        <div className="upi-apps-label">
-          {isMobile ? "Tap to Pay with UPI App" : "Or Pay Directly on this Device"}
-        </div>
-        <div className="upi-apps-grid">
-          <button
-            type="button"
-            className="upi-app-btn"
-            onClick={() => handleAppClick("phonepe")}
-          >
-            <PhonePeLogo size={32} />
-            <span>PhonePe</span>
-          </button>
+        <p className="upi-qr-hint">Scan with any UPI app to pay</p>
+        <p className="upi-qr-subtext">PhonePe, Google Pay, Paytm, CRED or BHIM</p>
 
-          <button
-            type="button"
-            className="upi-app-btn"
-            onClick={() => handleAppClick("gpay")}
-          >
-            <GPayLogo size={32} />
-            <span>GPay</span>
-          </button>
-
-          <button
-            type="button"
-            className="upi-app-btn"
-            onClick={() => handleAppClick("paytm")}
-          >
-            <PaytmLogo size={32} />
-            <span>Paytm</span>
-          </button>
-
-          <button
-            type="button"
-            className="upi-app-btn"
-            onClick={() => handleAppClick("bhim")}
-          >
-            <BhimLogo size={32} />
-            <span>BHIM</span>
-          </button>
-
-          <button
-            type="button"
-            className="upi-app-btn"
-            onClick={() => handleAppClick("upi")}
-          >
-            <UpiLogo size={32} />
-            <span>Any UPI</span>
+        <div className="upi-vpa-copy-row">
+          <span>UPI ID: <strong>{UPI_ID}</strong></span>
+          <button type="button" className="upi-vpa-copy-btn" onClick={copyVpa}>
+            {copiedVpa ? "Copied!" : "Copy"}
           </button>
         </div>
       </div>
 
-      {isMobile && (
-        <button
-          type="button"
-          className="upi-toggle-btn"
-          onClick={() => setShowQrOnMobile(!showQrOnMobile)}
-        >
-          {showQrOnMobile ? "Hide QR Code" : "📷 Show QR Code to scan from another phone"}
-        </button>
+      {!isMobile && (
+        <div>
+          <div className="upi-apps-label">
+            Or Pay Directly on this Device
+          </div>
+          <div className="upi-apps-grid">
+            <button
+              type="button"
+              className="upi-app-btn"
+              onClick={() => handleAppClick("phonepe")}
+            >
+              <PhonePeLogo size={32} />
+              <span>PhonePe</span>
+            </button>
+
+            <button
+              type="button"
+              className="upi-app-btn"
+              onClick={() => handleAppClick("gpay")}
+            >
+              <GPayLogo size={32} />
+              <span>GPay</span>
+            </button>
+
+            <button
+              type="button"
+              className="upi-app-btn"
+              onClick={() => handleAppClick("paytm")}
+            >
+              <PaytmLogo size={32} />
+              <span>Paytm</span>
+            </button>
+
+            <button
+              type="button"
+              className="upi-app-btn"
+              onClick={() => handleAppClick("bhim")}
+            >
+              <BhimLogo size={32} />
+              <span>BHIM</span>
+            </button>
+
+            <button
+              type="button"
+              className="upi-app-btn"
+              onClick={() => handleAppClick("upi")}
+            >
+              <UpiLogo size={32} />
+              <span>Any UPI</span>
+            </button>
+          </div>
+        </div>
       )}
 
       <p className="upi-auto-hint">
