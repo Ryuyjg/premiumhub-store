@@ -198,13 +198,18 @@ function App() {
       setOtpInput("");
     } catch (err) {
       const code = err?.code || "";
-      if (code === "auth/operation-not-allowed" || code === "auth/quota-exceeded" || code === "auth/too-many-requests") {
+      if (
+        code === "auth/billing-not-enabled" ||
+        code === "auth/operation-not-allowed" ||
+        code === "auth/quota-exceeded" ||
+        code === "auth/too-many-requests"
+      ) {
         setOtpQuotaExhausted(true);
         setAuthMode("google");
         setAuthError(
-          code === "auth/operation-not-allowed"
-            ? "Mobile OTP is currently unavailable. Please continue with Google sign-in."
-            : "Daily SMS OTP limit reached. Please continue with Google sign-in."
+          code === "auth/quota-exceeded" || code === "auth/too-many-requests"
+            ? "Daily SMS OTP limit reached. Please continue with Google sign-in."
+            : "Mobile OTP is currently unavailable. Please continue with Google sign-in."
         );
       } else if (code === "auth/invalid-phone-number") {
         setAuthError("Please enter a valid mobile number.");
