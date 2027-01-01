@@ -93,8 +93,8 @@ function App() {
 
   useEffect(() => {
     if (!showSplash) return undefined;
-    const fadeTimer = setTimeout(() => setSplashFading(true), 1750);
-    const doneTimer = setTimeout(() => setShowSplash(false), 2200);
+    const fadeTimer = setTimeout(() => setSplashFading(true), 4550);
+    const doneTimer = setTimeout(() => setShowSplash(false), 5000);
     return () => {
       clearTimeout(fadeTimer);
       clearTimeout(doneTimer);
