@@ -20,6 +20,14 @@ html:has(.storefront), body:has(.storefront) { overflow-x: clip; }
 .header-help:hover { color: var(--shop-blue); }
 .header-nav-link { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; background: none; border: 0; border-radius: 7px; color: var(--shop-muted); font-size: 13px; font-weight: 600; cursor: pointer; }
 .header-nav-link:hover, .header-nav-link.active { background: #eff6ff; color: var(--shop-blue); }
+.header-signin-btn { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; background: #fff; border: 1px solid #d4dbe5; border-radius: 8px; color: var(--shop-ink); font-size: 12.5px; font-weight: 650; white-space: nowrap; }
+.header-signin-btn:hover { background: #f8fafc; border-color: #94a3b8; }
+.header-user-pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 8px 4px 5px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 999px; font-size: 12px; }
+.header-user-pill img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.user-initial { width: 24px; height: 24px; border-radius: 50%; background: var(--shop-blue); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 11px; }
+.user-name { font-weight: 650; color: var(--shop-ink); max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-signout-btn { padding: 3px 7px; background: #fff; border: 1px solid #cbd5e1; border-radius: 999px; color: #475569; font-size: 11px; font-weight: 600; }
+.user-signout-btn:hover { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
 .shop-bag { display: flex; gap: 8px; padding: 10px 12px; background: var(--shop-blue); color: white; border: 0; border-radius: 8px; font-size: 13px; }
 .shop-bag:hover { background: #1d4ed8; }
 .shop-bag b { display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 4px; background: #ffffff25; font-size: 11px; }
@@ -180,6 +188,9 @@ html:has(.storefront), body:has(.storefront) { overflow-x: clip; }
   .shop-nav { gap: 8px; }
   .header-nav-link { padding: 6px 8px; font-size: 12px; }
   .header-nav-link span { display: none; }
+  .header-signin-btn { padding: 7px 10px; font-size: 11.5px; }
+  .user-name { display: none; }
+  .user-signout-btn { font-size: 10px; padding: 3px 6px; }
   .header-help span { display: none; }
   .shop-bag { padding: 9px; gap: 5px; font-size: 11px; }
   .back-button { gap: 3px; font-size: 11px; }

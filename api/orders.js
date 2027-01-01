@@ -196,7 +196,7 @@ export default async function handler(req, res) {
       }
 
       // Customer creates an order
-      const { items, total, customerName, upiApp } = body;
+      const { items, total, customerName, customerEmail, customerUid, upiApp } = body;
       if (!Array.isArray(items) || items.length === 0 || !total) {
         return sendJson(res, { error: "Invalid order data" }, 400, NO_CACHE);
       }
@@ -205,6 +205,8 @@ export default async function handler(req, res) {
       const newOrder = {
         id,
         customer_name: (customerName || "Customer").slice(0, 80),
+        customer_email: customerEmail ? String(customerEmail).slice(0, 120) : null,
+        customer_uid: customerUid ? String(customerUid).slice(0, 120) : null,
         items,
         total: Number(total),
         upi_app: upiApp || "upi",
@@ -237,9 +239,10 @@ export default async function handler(req, res) {
     if (req.method === "GET") {
       const url = new URL(req.url, "http://localhost");
       const id = url.searchParams.get("id");
+      const uid = url.searchParams.get("uid");
 
       // 1. Admin listing all orders
-      if (isAdmin(req) && !id) {
+      if (isAdmin(req) && !id && !uid) {
         try {
           const directRows = await phoneDbRequest("/orders?limit=100");
           if (Array.isArray(directRows) && directRows.length > 0) {
@@ -250,6 +253,17 @@ export default async function handler(req, res) {
         }
         const docOrders = await getOrdersFromDocs();
         return sendJson(res, docOrders, 200, NO_CACHE);
+      }
+
+      // 1b. Logged-in customer listing their own orders
+      if (uid) {
+        try {
+          const rows = await phoneDbRequest(`/orders?uid=${encodeURIComponent(uid)}&limit=50`);
+          if (Array.isArray(rows)) {
+            return sendJson(res, rows, 200, NO_CACHE);
+          }
+        } catch {}
+        return sendJson(res, [], 200, NO_CACHE);
       }
 
       // 2. Customer polling single order

@@ -1,7 +1,7 @@
 export const logo = (text, bg, fg = "#fff", sub = "Premium Hub") => {
   const isGradient = bg.includes("gradient") || bg.includes("url");
   const rectFill = isGradient ? `fill="url(#g)"` : `fill="${bg}"`;
-  const gradDef = isGradient ? `<defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${bg.split(',')[1]?.trim() || '#111'}"/><stop offset="100%" stop-color="${bg.split(',')[2]?.replace(')','').trim() || '#333'}"/></linearGradient></defs>` : "";
+  const gradDef = isGradient ? `<defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${bg.split(',')[1]?.trim() || '#111'}"/><stop offset="100%" stop-color="${bg.split(',')[2]?.replace(')', '').trim() || '#333'}"/></linearGradient></defs>` : "";
   return `data:image/svg+xml;utf8,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220">${gradDef}<rect width="320" height="220" rx="32" ${rectFill}/><text x="50%" y="48%" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="${text.length > 8 ? 32 : text.length > 5 ? 38 : 46}" font-weight="800" fill="${fg}">${text}</text><text x="50%" y="68%" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="18" font-weight="600" fill="${fg}" opacity=".78">${sub}</text></svg>`
   )}`;
@@ -95,8 +95,8 @@ export const seedData = {
     footerText: "Digital subscriptions delivered fast through WhatsApp.",
     instagram: "https://instagram.com/premiumhub",
     enableUpiPayment: true,
-    announcementText: "🔥 FLASH SALE: Use code WELCOME10 for 10% OFF all plans | Instant Delivery",
-    showAnnouncement: true,
+    announcementText: "",
+    showAnnouncement: false,
   },
   categories: [
     { id: "ott", name: "OTT Subscriptions", slug: "ott-subscriptions", description: "Netflix, Prime Video, JioHotstar, SonyLIV and ZEE5 plans.", active: true, featured: true, order: 1, image: logo("OTT", "#111827") },
@@ -178,8 +178,5 @@ export const seedData = {
     { id: "offer-prime-3m", title: "Prime Video 3 Month Offer", productId: "prime-video", variationId: "prime-video-1", price: 449, originalPrice: 699, description: "Save on a three month entertainment plan.", startDate: "", endDate: "", active: true, image: "" },
     { id: "offer-chatgpt-3m", title: "ChatGPT 3 Month Bundle", productId: "chatgpt", variationId: "chatgpt-1", price: 2499, originalPrice: 3999, description: "Save big on 3 months of GPT-4o access.", startDate: "", endDate: "", active: true, image: logo("GPT-4o", "#10a37f") },
   ],
-  coupons: [
-    { id: "coup-welcome", code: "WELCOME10", discountType: "percent", value: 10, minOrder: 0, active: true },
-    { id: "coup-flat50", code: "FLAT50", discountType: "flat", value: 50, minOrder: 299, active: true },
-  ],
+  coupons: [],
 };

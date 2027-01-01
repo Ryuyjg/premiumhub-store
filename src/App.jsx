@@ -7,6 +7,7 @@ import { PhonePeLogo, GPayLogo, PaytmLogo, BhimLogo, UpiLogo } from "./UpiLogos"
 import { playSuccessChime, triggerPaymentConfetti } from "./celebration";
 import { Catalog, Icon, StoreHeader, StoreHome, StoreOffers, StoreProductCard } from "./Storefront";
 import { money, stockNumber, stockLimit, isAvailable, stockText, hasAvailableVariation, whatsappUrl } from "./storefrontUtils";
+import { onAuthChange, signInWithGoogle, signOutUser } from "./firebase";
 
 const STORE_KEY = "premium-hub-store-v2";
 const CART_KEY = "premium-hub-cart-v1";
@@ -81,8 +82,30 @@ function App() {
   const [adminAuthed, setAdminAuthed] = useState(false);
   const [dataStatus, setDataStatus] = useState(() => hasLocalStore ? "Refreshing catalog..." : "Loading catalog...");
   const [saveStatus, setSaveStatus] = useState("");
+  const [user, setUser] = useState(null);
   const [timerTick, setTimerTick] = useState(() => Date.now());
   const isCatalogLoading = dataStatus === "Loading catalog...";
+
+  useEffect(() => {
+    const unsub = onAuthChange((u) => setUser(u || null));
+    return () => unsub();
+  }, []);
+
+  const handleGoogleSignIn = async () => {
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      console.warn("Google sign-in cancelled or failed:", err?.message || err);
+    }
+  };
+
+  const handleGoogleSignOut = async () => {
+    try {
+      await signOutUser();
+    } catch (err) {
+      console.warn("Sign out error:", err?.message || err);
+    }
+  };
 
   useEffect(() => { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { } }, [cart]);
   useEffect(() => {
@@ -220,11 +243,11 @@ function App() {
     });
     return true;
   };
-  const props = { store, ctx, cartLines, cart, setCart, addToCart, navigate, goBack, updateStore, adminAuthed, setAdminAuthed, dataStatus, saveStatus, setSaveStatus, setDataStatus, timerTick, isCatalogLoading };
+  const props = { store, ctx, cartLines, cart, setCart, addToCart, navigate, goBack, updateStore, adminAuthed, setAdminAuthed, dataStatus, saveStatus, setSaveStatus, setDataStatus, timerTick, isCatalogLoading, user, onSignIn: handleGoogleSignIn, onSignOut: handleGoogleSignOut };
   return (
     <div className={route.startsWith("/admin") ? "admin-app" : "storefront"}>
       {!route.startsWith("/admin") && <TopAnnouncementBar settings={store.settings} />}
-      <Header settings={store.settings} cartCount={cartCount} navigate={navigate} goBack={goBack} route={route} />
+      <Header settings={store.settings} cartCount={cartCount} navigate={navigate} goBack={goBack} route={route} user={user} onSignIn={handleGoogleSignIn} onSignOut={handleGoogleSignOut} />
       <main className={showStickyCart ? "with-sticky-cart" : ""}>
         <RouteErrorBoundary route={route}>
           <div hidden={route !== "/"}><Home {...props} /></div>
@@ -232,7 +255,7 @@ function App() {
           {route.startsWith("/products/") && <Products {...props} slug={route.split("/")[2]} />}
           {route.startsWith("/categories") && <Categories {...props} slug={route.split("/")[2]} />}
           {route === "/offers" && <Offers {...props} />}
-          {route === "/track" && <TrackOrder navigate={navigate} />}
+          {route === "/track" && <TrackOrder navigate={navigate} user={user} onSignIn={handleGoogleSignIn} />}
           {route === "/cart" && <Cart {...props} />}
           {route.startsWith("/admin") && <Admin {...props} />}
           {!(["/", "/products", "/categories", "/offers", "/track", "/cart"].includes(route) || route.startsWith("/products/") || route.startsWith("/categories/") || route.startsWith("/admin")) && <Empty title="Page not found" action={() => navigate("/")} />}
@@ -831,7 +854,7 @@ function OrderCompletedClaimScreen({ orderId, items, total, onBackToStore }) {
 }
 const QR_EXPIRY_SECONDS = 120;
 
-function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
+function UpiPaymentCheckout({ cartLines, total, user, onSuccess, onCancel }) {
   const [step, setStep] = useState("active");
   const [orderId, setOrderId] = useState(null);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState("");
@@ -866,6 +889,9 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
           price: i.lineTotal,
         })),
         total: payableTotal,
+        customerName: user?.displayName || user?.email || "Customer",
+        customerEmail: user?.email || null,
+        customerUid: user?.uid || null,
         upiApp: isMobile ? "mobile_upi" : "qr_scan",
       }),
     })
@@ -1137,13 +1163,14 @@ function UpiPaymentCheckout({ cartLines, total, onSuccess, onCancel }) {
   );
 }
 
-function Cart({ cartLines, setCart, store, goBack }) {
+function Cart({ cartLines, setCart, store, goBack, user }) {
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponError, setCouponError] = useState("");
   const [showUpi, setShowUpi] = useState(false);
   const [completedOrder, setCompletedOrder] = useState(null);
 
+  const activeCoupons = useMemo(() => (Array.isArray(store.coupons) ? store.coupons.filter((c) => c.active) : []), [store.coupons]);
   const subtotal = cartLines.reduce((sum, item) => sum + item.lineTotal, 0);
 
   let discountAmount = 0;
@@ -1214,6 +1241,7 @@ function Cart({ cartLines, setCart, store, goBack }) {
             cartLines={cartLines}
             total={total}
             store={store}
+            user={user}
             onSuccess={(orderData) => {
               setCart([]);
               setCompletedOrder(orderData);
@@ -1267,43 +1295,45 @@ function Cart({ cartLines, setCart, store, goBack }) {
               <strong>{money(subtotal)}</strong>
             </div>
 
-            {/* ── Promo Code Box ── */}
-            <div className="coupon-box">
-              {appliedCoupon ? (
-                <div className="coupon-applied-pill">
-                  <div>
-                    <strong>🏷️ {appliedCoupon.code}</strong>
-                    <div style={{ fontSize: "0.78rem" }}>
-                      {appliedCoupon.discountType === "percent" ? `${appliedCoupon.value}% OFF` : `₹${appliedCoupon.value} OFF`} applied!
+            {/* ── Promo Code Box (shown only when active promo codes exist) ── */}
+            {activeCoupons.length > 0 && (
+              <div className="coupon-box">
+                {appliedCoupon ? (
+                  <div className="coupon-applied-pill">
+                    <div>
+                      <strong>🏷️ {appliedCoupon.code}</strong>
+                      <div style={{ fontSize: "0.78rem" }}>
+                        {appliedCoupon.discountType === "percent" ? `${appliedCoupon.value}% OFF` : `₹${appliedCoupon.value} OFF`} applied!
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      className="coupon-remove-btn"
+                      onClick={() => setAppliedCoupon(null)}
+                    >
+                      ✕ Remove
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    className="coupon-remove-btn"
-                    onClick={() => setAppliedCoupon(null)}
-                  >
-                    ✕ Remove
-                  </button>
-                </div>
-              ) : (
-                <div className="coupon-input-row">
-                  <input
-                    type="text"
-                    placeholder="PROMO CODE"
-                    value={couponInput}
-                    onChange={(e) => {
-                      setCouponInput(e.target.value.toUpperCase());
-                      setCouponError("");
-                    }}
-                    className="coupon-input"
-                  />
-                  <button type="button" className="coupon-apply-btn" onClick={handleApplyCoupon}>
-                    Apply
-                  </button>
-                </div>
-              )}
-              {couponError && <p className="coupon-error-text">{couponError}</p>}
-            </div>
+                ) : (
+                  <div className="coupon-input-row">
+                    <input
+                      type="text"
+                      placeholder="PROMO CODE"
+                      value={couponInput}
+                      onChange={(e) => {
+                        setCouponInput(e.target.value.toUpperCase());
+                        setCouponError("");
+                      }}
+                      className="coupon-input"
+                    />
+                    <button type="button" className="coupon-apply-btn" onClick={handleApplyCoupon}>
+                      Apply
+                    </button>
+                  </div>
+                )}
+                {couponError && <p className="coupon-error-text">{couponError}</p>}
+              </div>
+            )}
 
             {appliedCoupon && (
               <div className="summary-line discount-line" style={{ color: "#16a34a" }}>
@@ -1365,7 +1395,7 @@ function Cart({ cartLines, setCart, store, goBack }) {
     </section>
   );
 }
-function TrackOrder({ navigate }) {
+function TrackOrder({ navigate, user, onSignIn }) {
   const [queryId, setQueryId] = useState(() => {
     try {
       return localStorage.getItem("premium-hub-last-order") || "";
@@ -1374,8 +1404,22 @@ function TrackOrder({ navigate }) {
     }
   });
   const [order, setOrder] = useState(null);
+  const [myOrders, setMyOrders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setMyOrders([]);
+      return;
+    }
+    fetch(`/api/orders?uid=${encodeURIComponent(user.uid)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows)) setMyOrders(rows);
+      })
+      .catch(() => {});
+  }, [user?.uid]);
 
   const lookup = async (targetId) => {
     const clean = String(targetId || "").trim();
@@ -1450,6 +1494,39 @@ function TrackOrder({ navigate }) {
         {error && (
           <div style={{ marginTop: 14, padding: "10px 12px", background: "#fef2f2", color: "#b91c1c", border: "1px solid #fecaca", borderRadius: 9, fontSize: 13 }}>
             {error}
+          </div>
+        )}
+
+        {!user && (
+          <div style={{ marginTop: 14, padding: "12px 14px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 12.5, color: "#475569" }}>Sign in with Google to view all your past orders automatically.</span>
+            <button type="button" className="header-signin-btn" onClick={onSignIn}>Sign in with Google</button>
+          </div>
+        )}
+
+        {user && myOrders.length > 0 && (
+          <div style={{ marginTop: 16 }}>
+            <strong style={{ display: "block", fontSize: 12.5, color: "#475569", marginBottom: 8 }}>Your Recent Orders ({user.email})</strong>
+            <div style={{ display: "grid", gap: 8 }}>
+              {myOrders.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => {
+                    setQueryId(o.id);
+                    setOrder(o);
+                    setError("");
+                  }}
+                  style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 9, textAlign: "left", cursor: "pointer" }}
+                >
+                  <div>
+                    <strong style={{ fontSize: 13, color: "#0f172a" }}>{o.id}</strong>
+                    <span style={{ display: "block", fontSize: 11.5, color: "#64748b" }}>{money(o.total)}</span>
+                  </div>
+                  <span className={`order-status-badge order-status-${o.status}`}>{o.status}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
