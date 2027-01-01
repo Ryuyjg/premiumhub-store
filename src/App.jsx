@@ -2259,6 +2259,18 @@ function OrdersAdmin({ store, updateStore, onPendingCountChange }) {
                 <div className="order-card-top">
                   <div>
                     <strong className="order-id">{order.id}</strong>
+                    {(() => {
+                      const phoneFromName = String(order.customer_name || "").match(/(\+?\d{10,13})/)?.[1] || "";
+                      const phone = order.customer_whatsapp || phoneFromName || "";
+                      const email = order.customer_email || "";
+                      if (!phone && !email) return null;
+                      return (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 12px", marginTop: 4, fontSize: 12.5, color: "#334155" }}>
+                          {phone && <span>WhatsApp: <strong>{phone}</strong></span>}
+                          {email && <span>Email: <strong>{email}</strong></span>}
+                        </div>
+                      );
+                    })()}
                     <span className="order-meta">
                       Method: <strong>{order.upi_app || "UPI"}</strong> &middot; {timeFormatted}
                       {order.payment_verified_by && (
