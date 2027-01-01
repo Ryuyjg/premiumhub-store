@@ -1195,7 +1195,7 @@ function OrderCompletedClaimScreen({ orderId, items, total, onBackToStore, user 
 
       {itemsList.length > 0 && (
         <div style={{ marginTop: 14, padding: "12px 14px", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 10, textAlign: "left" }}>
-          <strong style={{ display: "block", fontSize: "13px", color: "#92400e", marginBottom: 6 }}>📋 Important Rules After Purchase</strong>
+          <strong style={{ display: "block", fontSize: "13px", color: "#92400e", marginBottom: 6 }}>Important Rules</strong>
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: "12px", color: "#78350f", lineHeight: 1.55 }}>
             {[...new Set(itemsList.flatMap((i) => getProductRules(i.product || i)))].map((rule) => (
               <li key={rule}>{rule}</li>
