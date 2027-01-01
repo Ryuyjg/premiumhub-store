@@ -1932,32 +1932,6 @@ function TrackOrder({ navigate, user, onSignIn }) {
           </div>
         )}
 
-        {user && myOrders.length > 0 && (
-          <div style={{ marginTop: 16 }}>
-            <strong style={{ display: "block", fontSize: 12.5, color: "#475569", marginBottom: 8 }}>Your Recent Orders ({user.email})</strong>
-            <div style={{ display: "grid", gap: 8 }}>
-              {myOrders.map((o) => (
-                <button
-                  key={o.id}
-                  type="button"
-                  onClick={() => {
-                    setQueryId(o.id);
-                    setOrder(o);
-                    setError("");
-                  }}
-                  style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 9, textAlign: "left", cursor: "pointer" }}
-                >
-                  <div>
-                    <strong style={{ fontSize: 13, color: "#0f172a" }}>{o.id}</strong>
-                    <span style={{ display: "block", fontSize: 11.5, color: "#64748b" }}>{money(o.total)}</span>
-                  </div>
-                  <span className={`order-status-badge order-status-${o.status}`}>{o.status}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
         {order && (
           <div style={{ marginTop: 20 }}>
             {order.status === "confirmed" ? (
@@ -1967,7 +1941,6 @@ function TrackOrder({ navigate, user, onSignIn }) {
                 total={order.total || 0}
                 onBackToStore={() => navigate("/")}
                 user={user}
-                autoOpenChat={false}
               />
             ) : (
               <div style={{ padding: 16, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12 }}>
@@ -1982,7 +1955,7 @@ function TrackOrder({ navigate, user, onSignIn }) {
                     : "This order was declined or expired. Please contact support on WhatsApp."}
                 </p>
                 <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-                  <button type="button" onClick={() => lookup(order.id)} className="hero-secondary-btn">🔄 Refresh Status</button>
+                  <button type="button" onClick={() => lookup(order.id)} className="hero-secondary-btn">Refresh Status</button>
                   <a
                     href={`https://wa.me/${SUPPORT_PHONE_CLEAN}?text=${encodeURIComponent(`Hello Premium Hub, please check my order ${order.id}`)}`}
                     target="_blank"
@@ -1994,6 +1967,36 @@ function TrackOrder({ navigate, user, onSignIn }) {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {user && myOrders.some((o) => o.status === "confirmed") && (
+          <div style={{ marginTop: 22, paddingTop: 18, borderTop: "1px solid #e2e8f0" }}>
+            <strong style={{ display: "block", fontSize: 12.5, color: "#475569", marginBottom: 10 }}>
+              Your Verified Orders ({user.email || user.phoneNumber})
+            </strong>
+            <div style={{ display: "grid", gap: 8 }}>
+              {myOrders
+                .filter((o) => o.status === "confirmed")
+                .map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    onClick={() => {
+                      setQueryId(o.id);
+                      setOrder(o);
+                      setError("");
+                    }}
+                    style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 9, textAlign: "left", cursor: "pointer" }}
+                  >
+                    <div>
+                      <strong style={{ fontSize: 13, color: "#0f172a" }}>{o.id}</strong>
+                      <span style={{ display: "block", fontSize: 11.5, color: "#64748b" }}>{money(o.total)}</span>
+                    </div>
+                    <span className="order-status-badge order-status-confirmed">confirmed</span>
+                  </button>
+                ))}
+            </div>
           </div>
         )}
       </div>
