@@ -13,6 +13,9 @@ export function Icon({ name, size = 20 }) {
     close: <path d="m6 6 12 12M6 18 18 6" />,
     track: <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>,
     shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
+    zap: <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />,
+    card: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></>,
+    spark: <path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8L12 14.6 7 18.2l1.9-5.8L4 8.8h6.1L12 3z" />,
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.arrow}</svg>;
 }
@@ -80,20 +83,20 @@ export function Catalog({ ctx, settings, addToCart, cart = [], navigate, isCatal
       {!page ? (
         <div className="store-hero">
           <div className="store-hero-main">
-            <span className="hero-live-pill"><i aria-hidden="true" /> Verified Subscriptions &middot; Instant Delivery</span>
+            <span className="hero-live-pill"><i aria-hidden="true" /> Verified Subscriptions</span>
             <h1>Premium Digital Subscriptions, Simplified.</h1>
-            <p>Get genuine OTT, AI, music, and creator plans at fair prices with fast activation and full-duration warranty.</p>
+            <p>Genuine OTT, AI, music, and creator plans at fair prices with fast activation and full-duration warranty.</p>
             <div className="store-hero-actions">
-              <a href="#catalog-search" className="hero-primary-btn" onClick={(e) => { e.preventDefault(); document.getElementById("catalog-search")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>Browse Subscriptions <Icon name="arrow" size={16} /></a>
-              <button type="button" className="hero-secondary-btn" onClick={() => navigate("/offers")}>Hot Deals</button>
-              <button type="button" className="hero-secondary-btn" onClick={() => navigate("/track")}>Track Order</button>
+              <a href="#catalog-search" className="hero-primary-btn" onClick={(e) => { e.preventDefault(); document.getElementById("catalog-search")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>Browse plans <Icon name="arrow" size={16} /></a>
+              <button type="button" className="hero-secondary-btn" onClick={() => navigate("/offers")}>Hot deals</button>
+              <button type="button" className="hero-secondary-btn" onClick={() => navigate("/track")}>Track order</button>
             </div>
           </div>
           <div className="store-trust-strip" aria-label="Store guarantees">
-            <div className="trust-item"><span>⚡</span><div><strong>Instant Delivery</strong><small>Fast activation after payment</small></div></div>
-            <div className="trust-item"><span>🛡️</span><div><strong>Full Plan Warranty</strong><small>100% replacement guarantee</small></div></div>
-            <div className="trust-item"><span>💳</span><div><strong>Easy UPI Checkout</strong><small>Pay with any UPI app</small></div></div>
-            <div className="trust-item"><span>💬</span><div><strong>WhatsApp Support</strong><small>Dedicated help anytime</small></div></div>
+            <div className="trust-item"><span className="trust-icon"><Icon name="zap" size={17} /></span><div><strong>Instant delivery</strong><small>Fast activation after payment</small></div></div>
+            <div className="trust-item"><span className="trust-icon"><Icon name="shield" size={17} /></span><div><strong>Full plan warranty</strong><small>Replacement guarantee</small></div></div>
+            <div className="trust-item"><span className="trust-icon"><Icon name="card" size={17} /></span><div><strong>Easy UPI checkout</strong><small>Pay with any UPI app</small></div></div>
+            <div className="trust-item"><span className="trust-icon"><Icon name="chat" size={17} /></span><div><strong>Dedicated support</strong><small>Fast help on WhatsApp</small></div></div>
           </div>
         </div>
       ) : (
@@ -149,17 +152,19 @@ function OfferHighlight({ offers = [], ctx, addToCart, navigate }) {
       <div className="offer-highlight-list">
         {visible.map(offer => (
           <button className="offer-highlight-item" key={offer.id} onClick={() => chooseOffer(offer)} aria-label={`Add ${offer.title} offer to cart`}>
-            {/combo|heavy/i.test(offer.title || "") ? <OfferFallback title={offer.title} /> : offer.image?.trim() ? <img src={offer.image} alt="" width="54" height="54" loading="eager" decoding="async" /> : <OfferFallback title={offer.title} />}
-            <span className="offer-highlight-copy">
+            <div className="offer-highlight-media">
+              {/combo|heavy/i.test(offer.title || "") ? <OfferFallback title={offer.title} /> : offer.image?.trim() ? <img src={offer.image} alt="" width="48" height="48" loading="eager" decoding="async" /> : <OfferFallback title={offer.title} />}
+            </div>
+            <div className="offer-highlight-copy">
               <b>{offer.title}</b>
-              {offer.itemName && <strong>{offer.itemName}</strong>}
+              {offer.itemName && <span className="offer-item-sub">{offer.itemName}</span>}
               {offer.description && <small className="offer-highlight-description">{offer.description}</small>}
-            </span>
-            <span className="offer-highlight-price">
+            </div>
+            <div className="offer-highlight-price">
               <strong>{money(offer.price)}</strong>
               {offer.originalPrice > offer.price && <s>{money(offer.originalPrice)}</s>}
-              <em className="offer-add-note">Tap to add</em>
-            </span>
+              <em className="offer-add-note">Add</em>
+            </div>
           </button>
         ))}
       </div>
