@@ -1116,7 +1116,7 @@ function UpiPaymentCheckout({ cartLines, total, user, onSuccess, onCancel }) {
           setOrderId(data.id);
           try {
             localStorage.setItem("premium-hub-last-order", data.id);
-          } catch {}
+          } catch { }
         }
       })
       .catch((err) => console.error("Auto order creation error:", err));
@@ -1637,7 +1637,7 @@ function TrackOrder({ navigate, user, onSignIn }) {
       .then((rows) => {
         if (Array.isArray(rows)) setMyOrders(rows);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [user?.uid]);
 
   const lookup = async (targetId) => {
@@ -2182,10 +2182,8 @@ function ProductForm({ draft, setDraft, categories }) {
           <label className="image-field">Product image URL<input value={draft.image} onChange={(e) => patch("image", e.target.value)} placeholder="Paste image URL or upload below" /></label>
           <label className="image-field">Upload product image<input type="file" accept="image/*" onChange={(e) => readImageFile(e.target.files?.[0], (image) => patch("image", image), 400, 0.75)} /></label>
           <div className="image-preview"><img src={draft.image} alt="Product preview" /></div>
-          <label>Short description<textarea value={draft.shortDescription} onChange={(e) => patch("shortDescription", e.target.value)} placeholder="Short description shown on product cards" /></label>
-          <label>Full description<textarea value={draft.description} onChange={(e) => patch("description", e.target.value)} placeholder="Full description shown on product details" /></label>
-          <label>Features<textarea value={Array.isArray(draft.features) ? draft.features.join("\n") : draft.features} onChange={(e) => patch("features", e.target.value)} placeholder="Features, one per line" /></label>
-          <label>Rules after purchase<textarea value={Array.isArray(draft.rules) ? draft.rules.join("\n") : (draft.rules || "")} onChange={(e) => patch("rules", e.target.value)} placeholder="Rules after purchase, one per line (leave blank for category default)" /></label>
+          <label>Description<textarea value={draft.description || draft.shortDescription || ""} onChange={(e) => setDraft({ ...draft, description: e.target.value, shortDescription: e.target.value })} placeholder="Product description shown to customers" /></label>
+          <label>Rules &amp; Terms after purchase<textarea value={Array.isArray(draft.rules) ? draft.rules.join("\n") : (draft.rules || "")} onChange={(e) => patch("rules", e.target.value)} placeholder="Rules &amp; terms after purchase, one per line (leave blank for default)" /></label>
         </div>
       </section>
       <section className="form-section">
