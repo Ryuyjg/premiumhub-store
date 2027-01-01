@@ -716,9 +716,10 @@ function App() {
           {route.startsWith("/categories") && <Categories {...props} slug={route.split("/")[2]} />}
           {route === "/offers" && <Offers {...props} />}
           {route === "/track" && <TrackOrder navigate={navigate} user={user} onSignIn={handleGoogleSignIn} />}
+          {route.startsWith("/order/") && <OrderCompletedRoute orderId={route.split("/")[2]} navigate={navigate} user={user} />}
           {route === "/cart" && <Cart {...props} />}
           {route.startsWith("/admin") && <Admin {...props} />}
-          {!(["/", "/products", "/categories", "/offers", "/track", "/cart"].includes(route) || route.startsWith("/products/") || route.startsWith("/categories/") || route.startsWith("/admin")) && <Empty title="Page not found" action={() => navigate("/")} />}
+          {!(["/", "/products", "/categories", "/offers", "/track", "/cart"].includes(route) || route.startsWith("/products/") || route.startsWith("/categories/") || route.startsWith("/order/") || route.startsWith("/admin")) && <Empty title="Page not found" action={() => navigate("/")} />}
         </RouteErrorBoundary>
       </main>
       {showStickyCart && (
@@ -1797,6 +1798,9 @@ function Cart({ cartLines, setCart, store, goBack, user }) {
               setCart([]);
               setCompletedOrder(orderData);
               setShowUpi(false);
+              if (orderData?.id) {
+                navigate(`/order/${encodeURIComponent(orderData.id)}`);
+              }
             }}
             onCancel={() => setShowUpi(false)}
           />
@@ -1933,6 +1937,72 @@ function Cart({ cartLines, setCart, store, goBack, user }) {
     </section>
   );
 }
+function OrderCompletedRoute({ orderId, navigate, user }) {
+  const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!orderId) {
+      setError("Missing order ID.");
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    fetch(`/api/orders?id=${encodeURIComponent(orderId)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Order not found"))))
+      .then((data) => {
+        if (!active) return;
+        setOrder(data);
+      })
+      .catch(() => {
+        if (active) setError("Could not load this order. Please check your Order ID on Track Order.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [orderId]);
+
+  const items = useMemo(() => {
+    if (!order?.items) return [];
+    if (Array.isArray(order.items)) return order.items;
+    try { return JSON.parse(order.items); } catch { return []; }
+  }, [order]);
+
+  if (loading) {
+    return (
+      <section className="section page-top cart-page" style={{ textAlign: "center", padding: "48px 16px" }}>
+        <p>Loading your order...</p>
+      </section>
+    );
+  }
+
+  if (error || !order) {
+    return (
+      <section className="section page-top cart-page" style={{ maxWidth: 560, textAlign: "center" }}>
+        <h2>Order not found</h2>
+        <p className="muted">{error || "We could not find this order."}</p>
+        <button type="button" className="hero-primary-btn" onClick={() => navigate("/track")} style={{ marginTop: 12 }}>
+          Go to Track Order
+        </button>
+      </section>
+    );
+  }
+
+  return (
+    <section className="section page-top cart-page">
+      <OrderCompletedClaimScreen
+        orderId={order.id}
+        items={items}
+        total={order.total || 0}
+        user={user}
+        onBackToStore={() => navigate("/")}
+      />
+    </section>
+  );
+}
+
 function TrackOrder({ navigate, user, onSignIn }) {
   const [queryId, setQueryId] = useState(() => {
     try {
