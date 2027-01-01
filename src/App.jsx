@@ -2,6 +2,7 @@ import { Component, useEffect, useMemo, useState } from "react";
 import { logo, seedData, getProductRules } from "./storeData";
 import "./App.css";
 import "./upi.css";
+import "./AdminTheme.css";
 import QRCode from "qrcode";
 import { PhonePeLogo, GPayLogo, PaytmLogo, BhimLogo, UpiLogo } from "./UpiLogos";
 import { playSuccessChime, triggerPaymentConfetti } from "./celebration";
@@ -2586,6 +2587,14 @@ function getAdminItemStatus(item) {
 function Editor({ title, list, pick, activeId, draft, save, remove, onNew, saveStatus }) {
   const selectedItem = list.find((item) => item.id === activeId);
   const selectedName = selectedItem?.name || selectedItem?.title || selectedItem?.code || "this item";
+  const isSaving = Boolean(saveStatus && saveStatus.toLowerCase().includes("saving"));
+  const statusKind = !saveStatus
+    ? ""
+    : /failed|required|expired/i.test(saveStatus)
+      ? "error"
+      : isSaving
+        ? "saving"
+        : "active";
   const handleDelete = () => {
     if (!selectedItem) return;
     if (window.confirm(`Delete ${selectedName}? This removes it from the website after save.`)) {
@@ -2594,13 +2603,13 @@ function Editor({ title, list, pick, activeId, draft, save, remove, onNew, saveS
   };
   return (
     <section className="admin-editor">
-      <div className="section-head"><h2>{title}</h2><button onClick={onNew}>New</button></div>
+      <div className="section-head"><h2>{title}</h2><button type="button" onClick={onNew}>+ New</button></div>
       <div className="editor-layout">
         <div className="admin-list" aria-label={`${title} list`}>
           {list.map((item) => {
             const status = getAdminItemStatus(item);
             return (
-              <button className={item.id === activeId ? "selected" : ""} key={item.id} onClick={() => pick(structuredClone(item))}>
+              <button type="button" className={item.id === activeId ? "selected" : ""} key={item.id} onClick={() => pick(structuredClone(item))}>
                 <span>{item.name || item.title || item.code}</span>
                 <small className={status.danger ? "danger" : ""}>{status.text}</small>
               </button>
@@ -2610,9 +2619,13 @@ function Editor({ title, list, pick, activeId, draft, save, remove, onNew, saveS
         <div className="editor-workspace">
           {draft}
           <div className="actions editor-actions">
-            <AdminStatusMessage message={saveStatus} />
-            <button onClick={save}>Save</button>
-            <button className="ghost delete-action" onClick={handleDelete} disabled={!selectedItem}>Delete selected</button>
+            <div className="editor-actions-left">
+              <button type="button" className="editor-save-btn" onClick={save} disabled={isSaving}>
+                {isSaving ? "Saving..." : "Save Changes"}
+              </button>
+              {saveStatus && <span className={`inline-save-hint ${statusKind}`}>{saveStatus}</span>}
+            </div>
+            <button type="button" className="ghost delete-action" onClick={handleDelete} disabled={!selectedItem}>Delete selected</button>
           </div>
         </div>
       </div>
@@ -2624,7 +2637,7 @@ function AdminStatusMessage({ message }) {
   if (!message) return null;
   const normalized = message.toLowerCase();
   const kind = normalized.includes("failed") || normalized.includes("required") || normalized.includes("expired") ? "error" : normalized.includes("only") || normalized.includes("retry") ? "warning" : normalized.includes("saving") ? "saving" : "active";
-  return <div className={`admin-status ${kind}`} role="status">{message}</div>;
+  return <div className={`admin-toast ${kind}`} role="status" aria-live="polite">{message}</div>;
 }
 
 function textToList(value) {
