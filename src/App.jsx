@@ -275,7 +275,7 @@ function App() {
   };
   const props = { store, ctx, cartLines, cart, setCart, addToCart, navigate, goBack, updateStore, adminAuthed, setAdminAuthed, dataStatus, saveStatus, setSaveStatus, setDataStatus, timerTick, isCatalogLoading, user, onSignIn: handleGoogleSignIn, onSignOut: handleGoogleSignOut };
 
-  const brandLogo = store.settings?.logoImage && !store.settings.logoImage.startsWith("data:image") ? store.settings.logoImage : "/logo-icon.png";
+  const brandLogo = "/logo-icon-transparent.png";
   const brandName = store.settings?.siteName || "Premium Hub";
 
   if (!route.startsWith("/admin")) {
@@ -284,7 +284,7 @@ function App() {
         <div className={`ph-splash ${splashFading && !authLoading ? "is-fading" : ""}`} role="status" aria-label={`Loading ${brandName}`}>
           <div className="ph-splash-inner">
             <div className="ph-splash-glow" aria-hidden="true" />
-            <img src={brandLogo} alt={brandName} className="ph-splash-logo" />
+            <img src={brandLogo} alt={brandName} className="ph-splash-logo" width="120" height="120" />
             <p className="ph-splash-tagline">Why Pay More? Get More.</p>
           </div>
         </div>
@@ -297,7 +297,7 @@ function App() {
           <div className="ph-login-bg" aria-hidden="true" />
           <header className="ph-login-topbar">
             <div className="ph-login-brand">
-              <img src={brandLogo} alt={brandName} />
+              <img src={brandLogo} alt={brandName} width="32" height="32" />
               <span>{brandName}</span>
             </div>
           </header>
@@ -308,7 +308,7 @@ function App() {
               <span>All in one place.</span>
             </h1>
             <p className="ph-login-subtitle">
-              Sign in with Google to browse plans, track orders, and access your warranty.
+              Sign in with Google to view your plans, track orders, and access your warranty.
             </p>
             <button
               type="button"
@@ -326,6 +326,12 @@ function App() {
             </button>
             {authError && <p className="ph-login-error" role="alert">{authError}</p>}
           </main>
+
+          <footer className="ph-login-footer">
+            <span>More Than Subscriptions</span>
+            <span className="ph-dot" aria-hidden="true">·</span>
+            <span>Secure Google Sign-In</span>
+          </footer>
         </div>
       );
     }

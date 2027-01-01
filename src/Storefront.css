@@ -263,7 +263,7 @@ html:has(.storefront), body:has(.storefront) { overflow-x: clip; }
   z-index: 9999;
   display: grid;
   place-items: center;
-  background: #09090b;
+  background: #070709;
   opacity: 1;
   transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
   padding: 24px;
@@ -278,29 +278,28 @@ html:has(.storefront), body:has(.storefront) { overflow-x: clip; }
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 22px;
+  gap: 24px;
 }
 .ph-splash-glow {
   position: absolute;
   top: 40%;
   left: 50%;
-  width: 240px;
-  height: 240px;
+  width: 280px;
+  height: 280px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.14) 0%, rgba(239, 68, 68, 0.08) 40%, transparent 72%);
-  filter: blur(22px);
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.24) 0%, rgba(255, 255, 255, 0.08) 34%, transparent 70%);
+  filter: blur(28px);
   pointer-events: none;
-  animation: phGlowPulse 2s ease-in-out infinite;
+  animation: phGlowPulse 2.2s ease-in-out infinite;
 }
 .ph-splash-logo {
   position: relative;
-  width: 96px;
-  height: 96px;
+  width: 118px;
+  height: 118px;
   object-fit: contain;
-  border-radius: 22px;
-  filter: drop-shadow(0 10px 30px rgba(255, 255, 255, 0.12));
-  animation: phSplashLogoIn 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+  filter: drop-shadow(0 12px 36px rgba(59, 130, 246, 0.28));
+  animation: phSplashLogoIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .ph-splash-tagline {
   position: relative;
@@ -309,11 +308,11 @@ html:has(.storefront), body:has(.storefront) { overflow-x: clip; }
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Outfit', monospace;
   font-size: clamp(14px, 3.6vw, 18px);
   font-weight: 500;
-  letter-spacing: 0.11em;
-  animation: phSplashTextIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+  letter-spacing: 0.12em;
+  animation: phSplashTextIn 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
 }
 @keyframes phSplashLogoIn {
-  from { opacity: 0; transform: scale(0.84) translateY(8px); }
+  from { opacity: 0; transform: scale(0.86) translateY(8px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 @keyframes phSplashTextIn {
@@ -321,7 +320,7 @@ html:has(.storefront), body:has(.storefront) { overflow-x: clip; }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes phGlowPulse {
-  0%, 100% { opacity: 0.75; transform: translate(-50%, -50%) scale(0.95); }
+  0%, 100% { opacity: 0.72; transform: translate(-50%, -50%) scale(0.95); }
   50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
 }
 
@@ -331,7 +330,7 @@ html:has(.storefront), body:has(.storefront) { overflow-x: clip; }
   min-height: 100svh;
   display: flex;
   flex-direction: column;
-  background: #100d0f;
+  background: #090b10;
   color: #f8fafc;
   overflow: hidden;
   animation: phLoginFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -340,8 +339,8 @@ html:has(.storefront), body:has(.storefront) { overflow-x: clip; }
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(620px 380px at 50% 42%, rgba(239, 68, 68, 0.13), transparent 70%),
-    radial-gradient(500px 300px at 50% 100%, rgba(255, 255, 255, 0.03), transparent 65%);
+    radial-gradient(680px 420px at 50% 38%, rgba(37, 99, 235, 0.16), transparent 70%),
+    radial-gradient(460px 260px at 50% 100%, rgba(255, 255, 255, 0.03), transparent 65%);
   pointer-events: none;
 }
 .ph-login-topbar {
@@ -349,7 +348,7 @@ html:has(.storefront), body:has(.storefront) { overflow-x: clip; }
   z-index: 2;
   width: min(1120px, calc(100% - 40px));
   margin: 0 auto;
-  height: 76px;
+  height: 78px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -359,14 +358,13 @@ html:has(.storefront), body:has(.storefront) { overflow-x: clip; }
   align-items: center;
   gap: 10px;
   font: 700 20px 'Outfit', sans-serif;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.35px;
   color: #f8fafc;
 }
 .ph-login-brand img {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   object-fit: contain;
-  border-radius: 7px;
 }
 .ph-login-hero {
   position: relative;
@@ -377,34 +375,34 @@ html:has(.storefront), body:has(.storefront) { overflow-x: clip; }
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 24px 20px 72px;
-  max-width: 720px;
+  padding: 20px 20px 48px;
+  max-width: 740px;
   margin: 0 auto;
 }
 .ph-login-title {
   margin: 0;
   font-family: 'Outfit', sans-serif;
-  font-size: clamp(38px, 8vw, 68px);
+  font-size: clamp(38px, 7.6vw, 68px);
   font-weight: 800;
-  line-height: 1.06;
-  letter-spacing: -0.03em;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
   color: #f8fafc;
 }
 .ph-login-title span {
   display: block;
-  color: #ef4444;
+  color: #3b82f6;
   margin-top: 2px;
 }
 .ph-login-subtitle {
   margin: 22px 0 34px;
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: clamp(14.5px, 2.5vw, 17px);
+  font-size: clamp(14.5px, 2.4vw, 17px);
   line-height: 1.6;
-  color: #a1a1aa;
+  color: #94a3b8;
   max-width: 440px;
 }
 .ph-login-google-btn {
-  min-width: min(290px, 100%);
+  min-width: min(296px, 100%);
   min-height: 52px;
   display: inline-flex;
   align-items: center;
@@ -419,19 +417,19 @@ html:has(.storefront), body:has(.storefront) { overflow-x: clip; }
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.08);
   transition: transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
 }
 .ph-login-google-btn:hover {
   background: #ffffff;
   transform: translateY(-1px);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 14px 36px rgba(37, 99, 235, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 .ph-login-google-btn:active {
   transform: translateY(0);
 }
 .ph-login-google-btn:focus-visible {
-  outline: 3px solid #ef4444;
+  outline: 3px solid #3b82f6;
   outline-offset: 3px;
 }
 .ph-login-google-btn:disabled {
@@ -449,15 +447,33 @@ html:has(.storefront), body:has(.storefront) { overflow-x: clip; }
   font-size: 13px;
   font-weight: 600;
 }
+.ph-login-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px 16px 28px;
+  color: #64748b;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.ph-dot {
+  color: #334155;
+}
 @keyframes phLoginFadeIn {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @media (max-width: 600px) {
   .ph-login-topbar { width: calc(100% - 28px); height: 64px; }
-  .ph-login-hero { padding: 12px 18px 56px; }
+  .ph-login-hero { padding: 12px 18px 36px; }
   .ph-login-subtitle { margin: 18px 0 28px; }
   .ph-login-google-btn { width: 100%; max-width: 320px; }
+  .ph-login-footer { font-size: 11px; padding-bottom: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ph-splash, .ph-splash-glow, .ph-splash-logo, .ph-splash-tagline, .ph-login-screen { animation: none !important; transition: none !important; }
