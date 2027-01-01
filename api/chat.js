@@ -1,4 +1,5 @@
 import { isAdmin, phoneDbRequest, readJson, sendJson } from "./_shared.js";
+import { sendCustomerChatAlert } from "./_telegram.js";
 
 export default async function handler(req, res) {
   try {
@@ -50,6 +51,19 @@ export default async function handler(req, res) {
           body: String(message).trim().slice(0, 2000),
         }),
       });
+
+      if (!adminCaller) {
+        try {
+          await sendCustomerChatAlert({
+            orderId,
+            senderName: String(senderName || "Customer").slice(0, 60),
+            message: String(message).trim().slice(0, 2000),
+          });
+        } catch (tgErr) {
+          console.warn("Telegram chat forward failed:", tgErr?.message || tgErr);
+        }
+      }
+
       return sendJson(res, created, 201);
     }
 

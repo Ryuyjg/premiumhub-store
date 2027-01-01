@@ -1,4 +1,5 @@
 import { isAdmin, phoneDbRequest, readJson, sendJson } from "./_shared.js";
+import { sendVerifiedOrderAlert } from "./_telegram.js";
 
 const NO_CACHE = {
   "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0, s-maxage=0",
@@ -195,6 +196,13 @@ export default async function handler(req, res) {
             console.warn("Auto-delivery failed:", delivErr?.message || delivErr);
           }
 
+          // Alert admin on Telegram ONLY for verified paid orders
+          try {
+            await sendVerifiedOrderAlert({ ...matched, ...updatedFields }, delivery);
+          } catch (tgErr) {
+            console.warn("Telegram alert failed:", tgErr?.message || tgErr);
+          }
+
           const docOrders = await getOrdersFromDocs();
           const updatedList = docOrders.map((o) => (o.id === matched.id ? { ...o, ...updatedFields } : o));
           await saveOrdersToDocs(updatedList);
@@ -337,6 +345,15 @@ export default async function handler(req, res) {
           });
         } catch (delivErr) {
           console.warn("Auto-delivery on manual confirm failed:", delivErr?.message || delivErr);
+        }
+
+        try {
+          const orderObj = await phoneDbRequest(`/orders?id=${encodeURIComponent(id)}`);
+          if (orderObj) {
+            await sendVerifiedOrderAlert({ ...orderObj, status: "confirmed" }, delivery);
+          }
+        } catch (tgErr) {
+          console.warn("Telegram manual confirm alert failed:", tgErr?.message || tgErr);
         }
       }
 
