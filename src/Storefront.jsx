@@ -459,64 +459,69 @@ function ProductQuickViewModal({ product, initialVariationId, category, cart = [
 
   return (
     <div className="ph-qv-overlay" role="dialog" aria-modal="true" aria-label={product.name} onClick={onClose}>
-      <div className="ph-qv-modal" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="ph-qv-close" onClick={onClose} aria-label="Close">
-          &times;
-        </button>
-
-        <div className="ph-qv-head">
-          <img src={product.image} alt={product.name} width="54" height="54" />
-          <div>
-            <span className="product-cat-tag">{category?.name?.replace(/ Subscriptions| Tools| & Utilities/g, "") || "Digital"}</span>
-            <h2>{product.name}</h2>
-          </div>
-        </div>
-
-        <div className="ph-qv-plans" role="radiogroup" aria-label="Select plan">
-          {variations.map((v) => {
-            const active = selected?.id === v.id;
-            const disabled = !isAvailable(v);
-            return (
-              <button
-                key={v.id}
-                type="button"
-                className={`plan-choice${active ? " selected" : ""}`}
-                disabled={disabled}
-                onClick={() => { setVariationId(v.id); setAdded(false); }}
-              >
-                <span>{v.name}</span>
-                <strong>{money(v.price)}</strong>
-              </button>
-            );
-          })}
-        </div>
-
-        <DescriptionFeaturesBox product={product} rules={getProductRules(product)} />
-
-        <div className="ph-qv-price-bar">
-          <div>
-            <small>{selected?.name || "Selected plan"}</small>
-            <div className="ph-qv-price-nums">
-              <strong>{selected ? money(selected.price) : "—"}</strong>
-              {selected && Number(selected.originalPrice) > Number(selected.price) && (
-                <s>{money(selected.originalPrice)}</s>
-              )}
+      <div className="ph-qv-modal ph-qv-flex" onClick={(e) => e.stopPropagation()}>
+        <div className="ph-qv-header-sticky">
+          <div className="ph-qv-head">
+            <img src={product.image} alt={product.name} width="48" height="48" />
+            <div>
+              <span className="product-cat-tag">{category?.name?.replace(/ Subscriptions| Tools| & Utilities/g, "") || "Digital"}</span>
+              <h2>{product.name}</h2>
             </div>
           </div>
-          {inCart > 0 && <span className="ph-qv-incart">{inCart} in cart</span>}
+          <button type="button" className="ph-qv-close" onClick={onClose} aria-label="Close">
+            <Icon name="close" size={16} />
+          </button>
         </div>
 
-        <div className="ph-qv-actions">
-          <button type="button" className="ph-qv-btn add" disabled={!canBuy} onClick={handleAdd}>
-            {added ? <><Icon name="check" size={16} /> Added to cart</> : "Add to cart"}
-          </button>
-          <button type="button" className="ph-qv-btn buy" disabled={soldOut} onClick={handleBuyNow}>
-            Buy now <Icon name="arrow" size={16} />
+        <div className="ph-qv-scroll">
+          <div className="ph-qv-plans" role="radiogroup" aria-label="Select plan">
+            {variations.map((v) => {
+              const active = selected?.id === v.id;
+              const disabled = !isAvailable(v);
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  className={`plan-choice${active ? " selected" : ""}`}
+                  disabled={disabled}
+                  onClick={() => { setVariationId(v.id); setAdded(false); }}
+                >
+                  <span>{v.name}</span>
+                  <strong>{money(v.price)}</strong>
+                </button>
+              );
+            })}
+          </div>
+
+          <DescriptionFeaturesBox product={product} rules={getProductRules(product)} />
+        </div>
+
+        <div className="ph-qv-footer-sticky">
+          <div className="ph-qv-price-bar">
+            <div>
+              <small>{selected?.name || "Selected plan"}</small>
+              <div className="ph-qv-price-nums">
+                <strong>{selected ? money(selected.price) : "—"}</strong>
+                {selected && Number(selected.originalPrice) > Number(selected.price) && (
+                  <s>{money(selected.originalPrice)}</s>
+                )}
+              </div>
+            </div>
+            {inCart > 0 && <span className="ph-qv-incart">{inCart} in cart</span>}
+          </div>
+
+          <div className="ph-qv-actions">
+            <button type="button" className="ph-qv-btn add" disabled={!canBuy} onClick={handleAdd}>
+              {added ? <><Icon name="check" size={16} /> Added</> : "Add to cart"}
+            </button>
+            <button type="button" className="ph-qv-btn buy" disabled={soldOut} onClick={handleBuyNow}>
+              Buy now <Icon name="arrow" size={16} />
+            </button>
+          </div>
+          <button type="button" className="ph-qv-more" onClick={onClose}>
+            + Add more products
           </button>
         </div>
-        <button type="button" className="ph-qv-more" onClick={onClose}>
-          + Add more products
-        </button>
       </div>
     </div>
   );
