@@ -95,6 +95,7 @@ function App() {
   const [otpSentTo, setOtpSentTo] = useState("");
   const [otpQuotaExhausted, setOtpQuotaExhausted] = useState(false);
   const [customerWhatsapp, setCustomerWhatsapp] = useState("");
+  const [profileLoading, setProfileLoading] = useState(false);
   const [whatsappInput, setWhatsappInput] = useState("");
   const [whatsappError, setWhatsappError] = useState("");
   const [showSplash, setShowSplash] = useState(() => !currentRoute().startsWith("/admin"));
@@ -117,18 +118,41 @@ function App() {
       setUser(u || null);
       if (u?.phoneNumber) {
         setCustomerWhatsapp(u.phoneNumber);
+        setProfileLoading(false);
+        setAuthLoading(false);
       } else if (u?.uid) {
+        let localWa = "";
         try {
-          const saved = localStorage.getItem(`ph-wa-${u.uid}`) || "";
-          setCustomerWhatsapp(saved);
-          setWhatsappInput(saved.replace(/^\+91/, ""));
-        } catch {
-          setCustomerWhatsapp("");
+          localWa = localStorage.getItem(`ph-wa-${u.uid}`) || "";
+        } catch {}
+        if (localWa) {
+          setCustomerWhatsapp(localWa);
+          setWhatsappInput(localWa.replace(/^\+91/, ""));
+          setProfileLoading(false);
+          setAuthLoading(false);
+        } else {
+          setProfileLoading(true);
+          setAuthLoading(false);
+          fetch(`/api/customer?uid=${encodeURIComponent(u.uid)}`, { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((profile) => {
+              const wa = profile?.whatsapp || "";
+              if (wa) {
+                try { localStorage.setItem(`ph-wa-${u.uid}`, wa); } catch {}
+                setCustomerWhatsapp(wa);
+                setWhatsappInput(wa.replace(/^\+91/, ""));
+              } else {
+                setCustomerWhatsapp("");
+              }
+            })
+            .catch(() => setCustomerWhatsapp(""))
+            .finally(() => setProfileLoading(false));
         }
       } else {
         setCustomerWhatsapp("");
+        setProfileLoading(false);
+        setAuthLoading(false);
       }
-      setAuthLoading(false);
     });
     return () => unsub();
   }, []);
@@ -362,7 +386,7 @@ function App() {
     });
     return true;
   };
-  const handleSaveWhatsapp = (e) => {
+  const handleSaveWhatsapp = async (e) => {
     e.preventDefault();
     setWhatsappError("");
     const digits = whatsappInput.replace(/\D/g, "");
@@ -375,6 +399,18 @@ function App() {
       if (user?.uid) localStorage.setItem(`ph-wa-${user.uid}`, formatted);
     } catch {}
     setCustomerWhatsapp(formatted);
+    if (user?.uid) {
+      fetch("/api/customer", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uid: user.uid,
+          email: user.email || null,
+          displayName: user.displayName || null,
+          whatsapp: formatted,
+        }),
+      }).catch(() => {});
+    }
   };
 
   const props = { store, ctx, cartLines, cart, setCart, addToCart, navigate, goBack, updateStore, adminAuthed, setAdminAuthed, dataStatus, saveStatus, setSaveStatus, setDataStatus, timerTick, isCatalogLoading, user, customerWhatsapp, onSignIn: handleGoogleSignIn, onSignOut: handleGoogleSignOut };
@@ -527,8 +563,8 @@ function App() {
       );
     }
 
-    // Logged in with Google without a phone number -> ask for WhatsApp number once
-    if (user && !user.phoneNumber && !customerWhatsapp) {
+    // Logged in with Google without a phone number -> ask for WhatsApp number once (synced across all devices!)
+    if (user && !user.phoneNumber && !customerWhatsapp && !profileLoading) {
       return (
         <div className="ph-login-screen">
           <div className="ph-login-bg" aria-hidden="true" />
