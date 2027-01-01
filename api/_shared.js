@@ -92,19 +92,20 @@ export async function getCatalog(forceFresh = false) {
   if (!forceFresh && memoryCatalog && (now - memoryCatalogTime < MEMORY_CACHE_MS)) {
     return memoryCatalog;
   }
-  try {
-    const doc = await phoneDbRequest("/docs/catalog");
-    if (doc?.data) {
-      const data = doc.data;
-      memoryCatalog = data;
-      memoryCatalogTime = Date.now();
-      return data;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const doc = await phoneDbRequest("/docs/catalog");
+      if (doc?.data) {
+        const data = doc.data;
+        memoryCatalog = data;
+        memoryCatalogTime = Date.now();
+        return data;
+      }
+    } catch {
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 400));
     }
-    await saveCatalog(seedData);
-    return seedData;
-  } catch {
-    return memoryCatalog || seedData;
   }
+  return memoryCatalog || seedData;
 }
 
 function compactImage(value, label = "Premium Hub") {
