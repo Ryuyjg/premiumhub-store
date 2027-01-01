@@ -1838,7 +1838,13 @@ function TrackOrder({ navigate, user, onSignIn }) {
     fetch(`/api/orders?uid=${encodeURIComponent(user.uid)}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => {
-        if (Array.isArray(rows)) setMyOrders(rows);
+        if (Array.isArray(rows)) {
+          const rank = (s) => (s === "confirmed" ? 0 : s === "pending" ? 1 : 2);
+          const sorted = [...rows].sort(
+            (a, b) => rank(a.status) - rank(b.status) || new Date(b.created_at) - new Date(a.created_at)
+          );
+          setMyOrders(sorted);
+        }
       })
       .catch(() => { });
   }, [user?.uid]);
