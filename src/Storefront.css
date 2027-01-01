@@ -3175,3 +3175,85 @@ body:has(.storefront) {
   margin-top: 8px;
   font-size: 12.5px;
 }
+
+/* ── Highlighted Profile & Track Order Controls ── */
+.storefront .header-track-btn {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: #ecfdf5 !important;
+  border: 1.5px solid #6ee7b7 !important;
+  color: #047857 !important;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.14);
+}
+.storefront .header-track-btn:hover,
+.storefront .header-track-btn.active {
+  background: #059669 !important;
+  border-color: #059669 !important;
+  color: #ffffff !important;
+}
+.storefront .header-profile-btn {
+  position: relative;
+  height: 38px;
+  padding: 3px 12px 3px 4px !important;
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%) !important;
+  border: 1.5px solid #3b82f6 !important;
+  box-shadow: 0 3px 12px rgba(37, 99, 235, 0.22);
+  color: #1e3a8a !important;
+}
+.storefront .header-profile-btn:hover {
+  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%) !important;
+  border-color: #1d4ed8 !important;
+  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.3);
+}
+.storefront .header-profile-btn img,
+.storefront .header-profile-btn .user-initial {
+  width: 28px;
+  height: 28px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+}
+.storefront .header-profile-btn .user-initial {
+  background: #2563eb;
+  color: #fff;
+}
+.storefront .header-profile-btn .user-name {
+  color: #1e3a8a;
+  font-weight: 750;
+}
+.profile-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 2px #eff6ff;
+  flex-shrink: 0;
+}
+@media (max-width: 680px) {
+  .storefront .header-track-btn {
+    display: inline-flex !important;
+    height: 34px;
+    padding: 0 9px;
+    border-radius: 999px;
+  }
+  .storefront .header-track-btn span {
+    display: none;
+  }
+  .storefront .header-profile-btn {
+    height: 36px;
+    padding: 3px !important;
+    gap: 0;
+  }
+  .storefront .header-profile-btn .profile-status-dot {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 9px;
+    height: 9px;
+    box-shadow: 0 0 0 2px #ffffff;
+  }
+}

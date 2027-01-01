@@ -44,12 +44,13 @@ export function StoreHeader({ settings, cartCount, navigate, goBack, route, user
           </div>
           <nav className="shop-nav" aria-label="Main navigation">
             <button type="button" className={`header-nav-link${route === "/offers" ? " active" : ""}`} onClick={() => navigate("/offers")}>Offers</button>
-            <button type="button" className={`header-nav-link${route === "/track" ? " active" : ""}`} onClick={() => navigate("/track")}><Icon name="track" size={16} /><span>Track Order</span></button>
+            <button type="button" className={`header-nav-link header-track-btn${route === "/track" ? " active" : ""}`} onClick={() => navigate("/track")} aria-label="Track Order"><Icon name="track" size={16} /><span>Track Order</span></button>
             <a className="header-help" href={whatsappUrl(settings, "Hello Premium Hub, I need help with a subscription.")} target="_blank" rel="noopener noreferrer" aria-label="Get help on WhatsApp"><Icon name="chat" size={18} /><span>Help</span></a>
             {user ? (
               <button type="button" className="header-user-pill header-profile-btn" onClick={() => setProfileOpen(true)} aria-label="Open profile">
                 {user.photoURL ? <img src={user.photoURL} alt="" width="24" height="24" referrerPolicy="no-referrer" /> : <span className="user-initial">{avatarLetter}</span>}
                 <span className="user-name">{firstName}</span>
+                <span className="profile-status-dot" aria-hidden="true" />
               </button>
             ) : (
               <button type="button" className="header-signin-btn" onClick={onSignIn}>
