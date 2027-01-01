@@ -95,8 +95,8 @@ function App() {
 
   useEffect(() => {
     if (!showSplash) return undefined;
-    const fadeTimer = setTimeout(() => setSplashFading(true), 4550);
-    const doneTimer = setTimeout(() => setShowSplash(false), 5000);
+    const fadeTimer = setTimeout(() => setSplashFading(true), 2550);
+    const doneTimer = setTimeout(() => setShowSplash(false), 3000);
     return () => {
       clearTimeout(fadeTimer);
       clearTimeout(doneTimer);
@@ -394,8 +394,8 @@ function SplashTypewriter({ text = "More Than Just Subscriptions" }) {
           }
           return prev + 1;
         });
-      }, 72);
-    }, 450);
+      }, 46);
+    }, 250);
 
     return () => {
       clearTimeout(startTimer);
