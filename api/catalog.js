@@ -8,11 +8,18 @@ const NO_CACHE_HEADERS = {
   "Expires": "0",
 };
 
+const EDGE_CACHE_HEADERS = {
+  "Cache-Control": "public, max-age=15, s-maxage=30, stale-while-revalidate=300",
+  "CDN-Cache-Control": "public, s-maxage=30, stale-while-revalidate=300",
+  "Vercel-CDN-Cache-Control": "public, s-maxage=30, stale-while-revalidate=300",
+};
+
 export default async function handler(req, res) {
   try {
     if (req.method === "GET") {
-      const catalog = await getCatalog();
-      return sendJson(res, isAdmin(req) ? catalog : publicCatalog(catalog), 200, NO_CACHE_HEADERS);
+      const admin = isAdmin(req);
+      const catalog = await getCatalog(admin);
+      return sendJson(res, admin ? catalog : publicCatalog(catalog), 200, admin ? NO_CACHE_HEADERS : EDGE_CACHE_HEADERS);
     }
 
     if (req.method === "PUT") {

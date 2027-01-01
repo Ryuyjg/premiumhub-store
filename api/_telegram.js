@@ -3,18 +3,28 @@ import { phoneDbRequest } from "./_shared.js";
 const DEFAULT_BOT_TOKEN = "9040645950:AAHWjJCbKpu6L4AEbCCIAbmDXcXH-P3VBGs";
 const CONFIG_KEY = "telegram_config";
 
-export async function getTelegramConfig() {
+let cachedTgConfig = null;
+let cachedTgConfigAt = 0;
+const TG_CACHE_MS = 15000;
+
+export async function getTelegramConfig(forceFresh = false) {
+  if (!forceFresh && cachedTgConfig && Date.now() - cachedTgConfigAt < TG_CACHE_MS) {
+    return cachedTgConfig;
+  }
   try {
     const doc = await phoneDbRequest(`/docs/${CONFIG_KEY}`);
     const data = doc?.data || {};
-    return {
+    const cfg = {
       botToken: process.env.TELEGRAM_BOT_TOKEN || data.botToken || DEFAULT_BOT_TOKEN,
       adminChatId: process.env.TELEGRAM_ADMIN_CHAT_ID || data.adminChatId || null,
       adminUsername: data.adminUsername || null,
       state: data.state || null,
     };
+    cachedTgConfig = cfg;
+    cachedTgConfigAt = Date.now();
+    return cfg;
   } catch {
-    return {
+    return cachedTgConfig || {
       botToken: process.env.TELEGRAM_BOT_TOKEN || DEFAULT_BOT_TOKEN,
       adminChatId: process.env.TELEGRAM_ADMIN_CHAT_ID || null,
       adminUsername: null,
@@ -30,6 +40,8 @@ export async function saveTelegramConfig(patch) {
     method: "PUT",
     body: JSON.stringify({ data: next }),
   });
+  cachedTgConfig = next;
+  cachedTgConfigAt = Date.now();
   return next;
 }
 

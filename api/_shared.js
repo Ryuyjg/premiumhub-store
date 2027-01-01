@@ -7,11 +7,13 @@ const LARGE_DATA_IMAGE_LENGTH = 60000;
 export function sendJson(res, response, status = 200, headers = {}) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
-  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0, s-maxage=0");
-  res.setHeader("CDN-Cache-Control", "no-store");
-  res.setHeader("Vercel-CDN-Cache-Control", "no-store");
-  res.setHeader("Pragma", "no-cache");
-  res.setHeader("Expires", "0");
+  if (!headers["Cache-Control"]) {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0, s-maxage=0");
+    res.setHeader("CDN-Cache-Control", "no-store");
+    res.setHeader("Vercel-CDN-Cache-Control", "no-store");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+  }
   for (const [key, value] of Object.entries(headers)) {
     res.setHeader(key, value);
   }
@@ -85,7 +87,7 @@ export async function phoneDbRequest(path, options = {}) {
 
 let memoryCatalog = null;
 let memoryCatalogTime = 0;
-const MEMORY_CACHE_MS = 1500;
+const MEMORY_CACHE_MS = 30000;
 
 export async function getCatalog(forceFresh = false) {
   const now = Date.now();

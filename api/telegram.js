@@ -65,7 +65,7 @@ async function sendShortcutBar(chatId, botToken, text = "⌨️ Quick shortcuts 
 
 async function showDashboard(chatId, botToken, messageId = null) {
   const [catalog, ordersRaw, vaultRaw] = await Promise.all([
-    getCatalog(true),
+    getCatalog(false),
     phoneDbRequest("/orders?limit=100").catch(() => []),
     phoneDbRequest("/vault?status=available").catch(() => []),
   ]);
@@ -117,7 +117,7 @@ async function showDashboard(chatId, botToken, messageId = null) {
 }
 
 async function showProductsList(chatId, botToken, page = 0, messageId = null) {
-  const catalog = await getCatalog(true);
+  const catalog = await getCatalog(false);
   const products = Array.isArray(catalog.products) ? [...catalog.products].sort((a, b) => (a.order || 0) - (b.order || 0)) : [];
   const perPage = 8;
   const totalPages = Math.max(1, Math.ceil(products.length / perPage));
@@ -145,7 +145,7 @@ async function showProductsList(chatId, botToken, page = 0, messageId = null) {
 }
 
 async function showProductDetail(chatId, botToken, productId, messageId = null) {
-  const catalog = await getCatalog(true);
+  const catalog = await getCatalog(false);
   const p = (catalog.products || []).find((x) => x.id === productId);
   if (!p) {
     return editOrSend(chatId, messageId, "Product not found.", {
@@ -284,7 +284,7 @@ async function showVaultMenu(chatId, botToken, messageId = null) {
 }
 
 async function showCouponsMenu(chatId, botToken, messageId = null) {
-  const catalog = await getCatalog(true);
+  const catalog = await getCatalog(false);
   const coupons = Array.isArray(catalog.coupons) ? catalog.coupons : [];
   const lines = coupons.map((c) => {
     const label = c.discountType === "percent" ? `${c.value}% OFF` : `₹${c.value} OFF`;
@@ -399,26 +399,27 @@ export default async function handler(req, res) {
       const messageId = cq.message?.message_id || null;
       const data = String(cq.data || "");
 
-      await tgCall("answerCallbackQuery", { callback_query_id: cq.id }, botToken);
+      // Non-blocking callback ack so the bot responds instantly
+      tgCall("answerCallbackQuery", { callback_query_id: cq.id }, botToken).catch(() => {});
 
       if (!isAllowedAdmin(cq.from, chatId, cfg)) {
         return sendJson(res, { ok: true, ignored: "Unauthorized user" });
       }
 
       if (data === "adm:home") {
-        await saveTelegramConfig({ state: null });
+        if (cfg.state) await saveTelegramConfig({ state: null });
         await showDashboard(chatId, botToken, messageId);
         return sendJson(res, { ok: true });
       }
 
       if (data.startsWith("adm:prods:")) {
-        await saveTelegramConfig({ state: null });
+        if (cfg.state) await saveTelegramConfig({ state: null });
         await showProductsList(chatId, botToken, Number(data.slice(10)) || 0, messageId);
         return sendJson(res, { ok: true });
       }
 
       if (data.startsWith("adm:pedit:")) {
-        await saveTelegramConfig({ state: null });
+        if (cfg.state) await saveTelegramConfig({ state: null });
         await showProductDetail(chatId, botToken, data.slice(10), messageId);
         return sendJson(res, { ok: true });
       }

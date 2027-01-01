@@ -329,13 +329,7 @@ function App() {
   useEffect(() => {
     let active = true;
     const fetchFreshCatalog = () => {
-      fetch(`/api/catalog?t=${Date.now()}`, {
-        cache: "no-store",
-        headers: {
-          "Cache-Control": "no-cache",
-          "Pragma": "no-cache",
-        },
-      })
+      fetch("/api/catalog")
         .then((response) => (response.ok ? response.json() : Promise.reject(new Error("Catalog API failed"))))
         .then((data) => {
           if (!active) return;
