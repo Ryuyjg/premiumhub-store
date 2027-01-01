@@ -126,6 +126,9 @@ function App() {
           .then((r) => (r.ok ? r.json() : null))
           .then((profile) => {
             if (!active) return;
+            if (profile?.display_name && !/^\+?\d{10,13}$/.test(profile.display_name.trim())) {
+              setUser((prev) => (prev ? { ...prev, displayName: profile.display_name } : prev));
+            }
             const wa = u.phoneNumber || profile?.whatsapp || "";
             setCustomerWhatsapp(wa);
             setWhatsappInput(wa.replace(/^\+91/, ""));
@@ -458,6 +461,23 @@ function App() {
     });
     return true;
   };
+  const handleUpdateProfileName = async (newName) => {
+    const clean = String(newName || "").trim().slice(0, 60);
+    if (!clean || !user?.uid) return;
+    setUser((prev) => (prev ? { ...prev, displayName: clean } : prev));
+    const res = await fetch("/api/customer", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        uid: user.uid,
+        email: user.email || null,
+        displayName: clean,
+        whatsapp: customerWhatsapp || user.phoneNumber || null,
+      }),
+    });
+    if (!res.ok) throw new Error("Failed to save name");
+  };
+
   const handleSaveWhatsapp = async (e) => {
     e.preventDefault();
     setWhatsappError("");
@@ -687,7 +707,7 @@ function App() {
   return (
     <div className={route.startsWith("/admin") ? "admin-app" : "storefront"}>
       {!route.startsWith("/admin") && <TopAnnouncementBar settings={store.settings} />}
-      <Header settings={store.settings} cartCount={cartCount} navigate={navigate} goBack={goBack} route={route} user={user} onSignIn={handleGoogleSignIn} onSignOut={handleGoogleSignOut} />
+      <Header settings={store.settings} cartCount={cartCount} navigate={navigate} goBack={goBack} route={route} user={user} customerWhatsapp={customerWhatsapp} onSignIn={handleGoogleSignIn} onSignOut={handleGoogleSignOut} onUpdateName={handleUpdateProfileName} />
       <main className={showStickyCart ? "with-sticky-cart" : ""}>
         <RouteErrorBoundary route={route}>
           <div hidden={route !== "/"}><Home {...props} /></div>
