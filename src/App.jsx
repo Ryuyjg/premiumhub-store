@@ -86,8 +86,20 @@ function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
+  const [showSplash, setShowSplash] = useState(() => !currentRoute().startsWith("/admin"));
+  const [splashFading, setSplashFading] = useState(false);
   const [timerTick, setTimerTick] = useState(() => Date.now());
   const isCatalogLoading = dataStatus === "Loading catalog...";
+
+  useEffect(() => {
+    if (!showSplash) return undefined;
+    const fadeTimer = setTimeout(() => setSplashFading(true), 1750);
+    const doneTimer = setTimeout(() => setShowSplash(false), 2200);
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(doneTimer);
+    };
+  }, [showSplash]);
 
   useEffect(() => {
     const unsub = onAuthChange((u) => {
@@ -263,18 +275,17 @@ function App() {
   };
   const props = { store, ctx, cartLines, cart, setCart, addToCart, navigate, goBack, updateStore, adminAuthed, setAdminAuthed, dataStatus, saveStatus, setSaveStatus, setDataStatus, timerTick, isCatalogLoading, user, onSignIn: handleGoogleSignIn, onSignOut: handleGoogleSignOut };
 
+  const brandLogo = store.settings?.logoImage && !store.settings.logoImage.startsWith("data:image") ? store.settings.logoImage : "/logo-icon.png";
+  const brandName = store.settings?.siteName || "Premium Hub";
+
   if (!route.startsWith("/admin")) {
-    if (authLoading) {
+    if (showSplash || authLoading) {
       return (
-        <div className="storefront auth-gate-page">
-          <div className="auth-gate-card">
-            <img
-              src={store.settings?.logoImage && !store.settings.logoImage.startsWith("data:image") ? store.settings.logoImage : "/logo-icon.png"}
-              alt={store.settings?.siteName || "Premium Hub"}
-              className="auth-gate-logo"
-            />
-            <div className="auth-gate-spinner" aria-label="Loading" />
-            <p className="auth-gate-loading-text">Checking your session...</p>
+        <div className={`ph-splash ${splashFading && !authLoading ? "is-fading" : ""}`} role="status" aria-label={`Loading ${brandName}`}>
+          <div className="ph-splash-inner">
+            <div className="ph-splash-glow" aria-hidden="true" />
+            <img src={brandLogo} alt={brandName} className="ph-splash-logo" />
+            <p className="ph-splash-tagline">Why Pay More? Get More.</p>
           </div>
         </div>
       );
@@ -282,18 +293,26 @@ function App() {
 
     if (!user) {
       return (
-        <div className="storefront auth-gate-page">
-          <div className="auth-gate-card">
-            <img
-              src={store.settings?.logoImage && !store.settings.logoImage.startsWith("data:image") ? store.settings.logoImage : "/logo-icon.png"}
-              alt={store.settings?.siteName || "Premium Hub"}
-              className="auth-gate-logo"
-            />
-            <h1>{store.settings?.siteName || "Premium Hub"}</h1>
-            <p className="auth-gate-subtitle">Welcome. Sign in to continue.</p>
+        <div className="ph-login-screen">
+          <div className="ph-login-bg" aria-hidden="true" />
+          <header className="ph-login-topbar">
+            <div className="ph-login-brand">
+              <img src={brandLogo} alt={brandName} />
+              <span>{brandName}</span>
+            </div>
+          </header>
+
+          <main className="ph-login-hero">
+            <h1 className="ph-login-title">
+              Your subscriptions.
+              <span>All in one place.</span>
+            </h1>
+            <p className="ph-login-subtitle">
+              Sign in with Google to browse plans, track orders, and access your warranty.
+            </p>
             <button
               type="button"
-              className="auth-gate-google-btn"
+              className="ph-login-google-btn"
               onClick={handleGoogleSignIn}
               disabled={authBusy}
             >
@@ -305,9 +324,8 @@ function App() {
               </svg>
               <span>{authBusy ? "Signing in..." : "Continue with Google"}</span>
             </button>
-            {authError && <p className="auth-gate-error" role="alert">{authError}</p>}
-            <p className="auth-gate-footnote">{store.settings?.tagline || "More Than Subscriptions"}</p>
-          </div>
+            {authError && <p className="ph-login-error" role="alert">{authError}</p>}
+          </main>
         </div>
       );
     }
