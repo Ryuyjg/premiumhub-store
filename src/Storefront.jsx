@@ -62,9 +62,9 @@ export function Catalog({ ctx, settings, addToCart, cart = [], navigate, isCatal
       {!page ? (
         <div className="store-hero">
           <div className="store-hero-main">
-            <span className="hero-live-pill"><i aria-hidden="true" /> Instant UPI Auto-Verify &middot; 100% Warranty</span>
-            <h1>Genuine Digital Subscriptions, Delivered in Seconds.</h1>
-            <p>Upgrade your OTT, AI &amp; creator tools at unbeatable prices. Pay via BHIM, GPay, PhonePe or Paytm with automatic verification and full-duration replacement warranty.</p>
+            <span className="hero-live-pill"><i aria-hidden="true" /> Verified Subscriptions &middot; Instant Delivery</span>
+            <h1>Premium Digital Subscriptions, Simplified.</h1>
+            <p>Get genuine OTT, AI, music, and creator plans at fair prices with fast activation and full-duration warranty.</p>
             <div className="store-hero-actions">
               <a href="#catalog-search" className="hero-primary-btn" onClick={(e) => { e.preventDefault(); document.getElementById("catalog-search")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>Browse Subscriptions <Icon name="arrow" size={16} /></a>
               <button type="button" className="hero-secondary-btn" onClick={() => navigate("/offers")}>Hot Deals</button>
@@ -72,10 +72,10 @@ export function Catalog({ ctx, settings, addToCart, cart = [], navigate, isCatal
             </div>
           </div>
           <div className="store-trust-strip" aria-label="Store guarantees">
-            <div className="trust-item"><span>⚡</span><div><strong>Auto UPI Confirm</strong><small>Instant verification via QR</small></div></div>
+            <div className="trust-item"><span>⚡</span><div><strong>Instant Delivery</strong><small>Fast activation after payment</small></div></div>
             <div className="trust-item"><span>🛡️</span><div><strong>Full Plan Warranty</strong><small>100% replacement guarantee</small></div></div>
-            <div className="trust-item"><span>💳</span><div><strong>₹0 Platform Fee</strong><small>No hidden checkout charges</small></div></div>
-            <div className="trust-item"><span>💬</span><div><strong>WhatsApp Support</strong><small>Fast activation &amp; help</small></div></div>
+            <div className="trust-item"><span>💳</span><div><strong>Easy UPI Checkout</strong><small>Pay with any UPI app</small></div></div>
+            <div className="trust-item"><span>💬</span><div><strong>WhatsApp Support</strong><small>Dedicated help anytime</small></div></div>
           </div>
         </div>
       ) : (
