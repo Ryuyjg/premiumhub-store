@@ -11,12 +11,14 @@ export async function getTelegramConfig() {
       botToken: process.env.TELEGRAM_BOT_TOKEN || data.botToken || DEFAULT_BOT_TOKEN,
       adminChatId: process.env.TELEGRAM_ADMIN_CHAT_ID || data.adminChatId || null,
       adminUsername: data.adminUsername || null,
+      state: data.state || null,
     };
   } catch {
     return {
       botToken: process.env.TELEGRAM_BOT_TOKEN || DEFAULT_BOT_TOKEN,
       adminChatId: process.env.TELEGRAM_ADMIN_CHAT_ID || null,
       adminUsername: null,
+      state: null,
     };
   }
 }
