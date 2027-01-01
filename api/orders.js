@@ -185,11 +185,21 @@ export default async function handler(req, res) {
             });
           } catch {}
 
+          // Auto-assign credentials from Account Vault & send them into the order chat
+          let delivery = null;
+          try {
+            delivery = await phoneDbRequest(`/orders/${encodeURIComponent(matched.id)}/deliver`, {
+              method: "POST",
+            });
+          } catch (delivErr) {
+            console.warn("Auto-delivery failed:", delivErr?.message || delivErr);
+          }
+
           const docOrders = await getOrdersFromDocs();
           const updatedList = docOrders.map((o) => (o.id === matched.id ? { ...o, ...updatedFields } : o));
           await saveOrdersToDocs(updatedList);
 
-          return sendJson(res, { status: "ok", matched: true, orderId: matched.id, amount: parsed.amount, app: parsed.app }, 200, NO_CACHE);
+          return sendJson(res, { status: "ok", matched: true, orderId: matched.id, amount: parsed.amount, app: parsed.app, delivery }, 200, NO_CACHE);
         }
 
         return sendJson(res, { status: "ok", matched: false, reason: "No matching pending order found" }, 200, NO_CACHE);
@@ -319,13 +329,24 @@ export default async function handler(req, res) {
         // Fallback
       }
 
+      let delivery = null;
+      if (status === "confirmed") {
+        try {
+          delivery = await phoneDbRequest(`/orders/${encodeURIComponent(id)}/deliver`, {
+            method: "POST",
+          });
+        } catch (delivErr) {
+          console.warn("Auto-delivery on manual confirm failed:", delivErr?.message || delivErr);
+        }
+      }
+
       const docOrders = await getOrdersFromDocs();
       const updatedList = docOrders.map((o) =>
         o.id === id ? { ...o, status, updated_at: new Date().toISOString() } : o
       );
       await saveOrdersToDocs(updatedList);
 
-      return sendJson(res, { id, status }, 200, NO_CACHE);
+      return sendJson(res, { id, status, delivery }, 200, NO_CACHE);
     }
 
     return sendJson(res, { error: "Method not allowed" }, 405, NO_CACHE);

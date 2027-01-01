@@ -8,6 +8,7 @@ import { playSuccessChime, triggerPaymentConfetti } from "./celebration";
 import { Catalog, Icon, StoreHeader, StoreHome, StoreOffers, StoreProductCard } from "./Storefront";
 import { money, stockNumber, stockLimit, isAvailable, stockText, hasAvailableVariation, whatsappUrl } from "./storefrontUtils";
 import { onAuthChange, signInWithGoogle, signOutUser } from "./firebase";
+import { OrderChatModal, VaultAdmin } from "./OrderDeliveryChat";
 
 const STORE_KEY = "premium-hub-store-v2";
 const CART_KEY = "premium-hub-cart-v1";
@@ -877,13 +878,20 @@ function getUpiLink(app, amount, orderId) {
   return `upi://pay?${base}`;
 }
 
-function OrderCompletedClaimScreen({ orderId, items, total, onBackToStore }) {
+function OrderCompletedClaimScreen({ orderId, items, total, onBackToStore, user, autoOpenChat = false }) {
   const [showReceiptModal, setShowReceiptModal] = useState(false);
+  const [showOrderChat, setShowOrderChat] = useState(Boolean(autoOpenChat && orderId));
 
   useEffect(() => {
     playSuccessChime();
     triggerPaymentConfetti();
   }, []);
+
+  useEffect(() => {
+    if (autoOpenChat && orderId) {
+      setShowOrderChat(true);
+    }
+  }, [autoOpenChat, orderId]);
 
   const itemsList = Array.isArray(items) ? items : [];
   const itemsText = itemsList
@@ -902,8 +910,28 @@ function OrderCompletedClaimScreen({ orderId, items, total, onBackToStore }) {
       <span className="claim-icon">🎉</span>
       <h2 className="claim-title">Payment Confirmed & Verified!</h2>
       <p className="claim-subtitle">
-        Your payment was received. Tap the button below to message us on WhatsApp and receive your subscription credentials immediately.
+        Your payment is verified. Your order credentials are delivered automatically inside the live Order Chat below.
       </p>
+
+      {orderId && (
+        <button
+          type="button"
+          onClick={() => setShowOrderChat(true)}
+          className="claim-wa-btn"
+          style={{ background: "#2563eb", marginBottom: 12, border: 0, cursor: "pointer", width: "100%" }}
+        >
+          <span>Open Order Chat &amp; View Credentials</span>
+        </button>
+      )}
+
+      {showOrderChat && orderId && (
+        <OrderChatModal
+          orderId={orderId}
+          user={user}
+          onClose={() => setShowOrderChat(false)}
+          title="Order Delivery Chat"
+        />
+      )}
 
       <div className="claim-details-box">
         <div className="claim-order-header">
@@ -1072,9 +1100,12 @@ function UpiPaymentCheckout({ cartLines, total, user, onSuccess, onCancel }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         items: cartLines.map((i) => ({
+          productId: i.product.id,
+          variationId: i.variation.id,
           name: i.product.name,
           variation: i.variation.name,
           qty: i.quantity,
+          quantity: i.quantity,
           price: i.lineTotal,
         })),
         total: payableTotal,
@@ -1190,6 +1221,8 @@ function UpiPaymentCheckout({ cartLines, total, user, onSuccess, onCancel }) {
         items={cartLines}
         total={payableTotal}
         onBackToStore={onCancel}
+        user={user}
+        autoOpenChat={true}
       />
     );
   }
@@ -1412,6 +1445,8 @@ function Cart({ cartLines, setCart, store, goBack, user }) {
           orderId={completedOrder.id}
           items={completedOrder.items}
           total={completedOrder.total}
+          user={user}
+          autoOpenChat={true}
           onBackToStore={() => {
             setCompletedOrder(null);
             goBack();
@@ -1727,6 +1762,8 @@ function TrackOrder({ navigate, user, onSignIn }) {
                 items={items}
                 total={order.total || 0}
                 onBackToStore={() => navigate("/")}
+                user={user}
+                autoOpenChat={false}
               />
             ) : (
               <div style={{ padding: 16, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12 }}>
@@ -1793,19 +1830,20 @@ function Admin({ store, updateStore, adminAuthed, setAdminAuthed, saveStatus, se
         ))}
       </div>
       <div className="tabs">
-        {["orders", "products", "categories", "offers", "coupons", "settings"].map((item) => (
+        {["orders", "vault", "products", "categories", "offers", "coupons", "settings"].map((item) => (
           <button
             className={tab === item ? "active" : ""}
             onClick={() => setTab(item)}
             key={item}
             style={item === "orders" && pendingCount > 0 ? { position: "relative", fontWeight: 800 } : {}}
           >
-            {item === "orders" ? `Orders ${pendingCount > 0 ? `(${pendingCount})` : ""}` : item}
+            {item === "orders" ? `Orders ${pendingCount > 0 ? `(${pendingCount})` : ""}` : item === "vault" ? "Account Vault" : item}
           </button>
         ))}
       </div>
       <AdminStatusMessage message={saveStatus} />
       {tab === "orders" && <OrdersAdmin store={store} updateStore={updateStore} onPendingCountChange={setPendingCount} />}
+      {tab === "vault" && <VaultAdmin store={store} />}
       {tab === "products" && <ProductAdmin store={store} updateStore={updateStore} saveStatus={saveStatus} setSaveStatus={setSaveStatus} />}
       {tab === "categories" && <CategoryAdmin store={store} updateStore={updateStore} saveStatus={saveStatus} setSaveStatus={setSaveStatus} />}
       {tab === "offers" && <OfferAdmin store={store} updateStore={updateStore} saveStatus={saveStatus} setSaveStatus={setSaveStatus} />}
@@ -1820,6 +1858,7 @@ function OrdersAdmin({ store, updateStore, onPendingCountChange }) {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("pending");
   const [actionMsg, setActionMsg] = useState("");
+  const [activeChatOrderId, setActiveChatOrderId] = useState(null);
 
   const loadOrders = async () => {
     try {
@@ -1998,28 +2037,46 @@ function OrdersAdmin({ store, updateStore, onPendingCountChange }) {
                   ))}
                 </div>
 
-                {order.status === "pending" && (
-                  <div className="order-actions">
-                    <button
-                      type="button"
-                      className="order-confirm-btn"
-                      onClick={() => handleAction(order.id, "confirmed")}
-                    >
-                      ✅ Confirm Payment
-                    </button>
-                    <button
-                      type="button"
-                      className="order-reject-btn"
-                      onClick={() => handleAction(order.id, "rejected")}
-                    >
-                      ❌ Decline
-                    </button>
-                  </div>
-                )}
+                <div className="order-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {order.status === "pending" && (
+                    <>
+                      <button
+                        type="button"
+                        className="order-confirm-btn"
+                        onClick={() => handleAction(order.id, "confirmed")}
+                      >
+                        ✅ Confirm Payment
+                      </button>
+                      <button
+                        type="button"
+                        className="order-reject-btn"
+                        onClick={() => handleAction(order.id, "rejected")}
+                      >
+                        ❌ Decline
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() => setActiveChatOrderId(order.id)}
+                    style={{ fontSize: 13, padding: "7px 13px", borderColor: "#93c5fd", color: "#1d4ed8", background: "#eff6ff", fontWeight: 700 }}
+                  >
+                    Open Order Chat
+                  </button>
+                </div>
               </div>
             );
           })}
         </div>
+      )}
+      {activeChatOrderId && (
+        <OrderChatModal
+          orderId={activeChatOrderId}
+          isAdminMode={true}
+          title="Customer Order Chat"
+          onClose={() => setActiveChatOrderId(null)}
+        />
       )}
     </section>
   );
