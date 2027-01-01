@@ -1072,11 +1072,12 @@ function UpiPaymentCheckout({ cartLines, total, user, onSuccess, onCancel }) {
   const [secondsLeft, setSecondsLeft] = useState(QR_EXPIRY_SECONDS);
   const [sessionNonce, setSessionNonce] = useState(0);
 
-  // Add unique random paise (0.01 - 0.99) per session for exact auto-matching
+  // Subtract unique random paise (0.01 - 0.99) per session so amount is always LOWER than order total (e.g. ₹99 → ₹98.01–₹98.99)
   const payableTotal = useMemo(() => {
     const base = Number(total) || 0;
+    if (base <= 1) return Number(base.toFixed(2));
     const paise = (Math.floor(Math.random() * 99) + 1) / 100;
-    return Number((base + paise).toFixed(2));
+    return Number((base - paise).toFixed(2));
   }, [total, sessionNonce]);
 
   const formatPayable = (amt) => `₹${Number(amt || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
