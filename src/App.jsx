@@ -6,7 +6,7 @@ import "./AdminTheme.css";
 import QRCode from "qrcode";
 import { PhonePeLogo, GPayLogo, PaytmLogo, BhimLogo, UpiLogo } from "./UpiLogos";
 import { playSuccessChime, triggerPaymentConfetti } from "./celebration";
-import { Catalog, Icon, StoreHeader, StoreHome, StoreOffers, StoreProductCard } from "./Storefront";
+import { Catalog, DescriptionFeaturesBox, Icon, StoreHeader, StoreHome, StoreOffers, StoreProductCard } from "./Storefront";
 import { money, stockNumber, stockLimit, isAvailable, stockText, hasAvailableVariation, whatsappUrl } from "./storefrontUtils";
 import { onAuthChange, signInWithGoogle, signOutUser } from "./firebase";
 import { OrderChatModal, VaultAdmin } from "./OrderDeliveryChat";
@@ -289,7 +289,7 @@ function App() {
     [ctx.products]
   );
 
-  const brandLogo = "/logo-icon-transparent.png?v=3";
+  const brandLogo = "/logo-icon-transparent.png";
   const brandName = store.settings?.siteName || "Premium Hub";
 
   if (!route.startsWith("/admin")) {
@@ -745,15 +745,9 @@ function ProductDetails({ product, ctx, addToCart, cart = [], navigate }) {
         {!hasAvailableVariation(product) && <span className="stock-badge">Stock Out</span>}
       </div>
       <div>
-        <span className="pill">{ctx.categoryById[product.categoryId]?.name}</span><h1>{product.name}</h1><p>{product.description}</p>
+        <span className="pill">{ctx.categoryById[product.categoryId]?.name}</span><h1>{product.name}</h1>
         <span className={hasAvailableVariation(product) ? "stock detail-stock" : "stock out detail-stock"}>{productStockText(product)}</span>
-        <div className="feature-list">{product.features.map((f) => <span key={f}>{f}</span>)}</div>
-        <div className="purchase-rules-box" style={{ margin: "14px 0 18px", padding: "12px 14px", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 10 }}>
-          <strong style={{ display: "block", fontSize: "13px", color: "#92400e", marginBottom: 6 }}>📋 Rules After Purchase</strong>
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: "12.5px", color: "#78350f", lineHeight: 1.55 }}>
-            {getProductRules(product).map((rule) => <li key={rule}>{rule}</li>)}
-          </ul>
-        </div>
+        <DescriptionFeaturesBox product={product} rules={getProductRules(product)} />
         <h2>Choose a plan</h2>
         <div className="plans">{product.variations.map((v) => {
           const stocked = isAvailable(v);

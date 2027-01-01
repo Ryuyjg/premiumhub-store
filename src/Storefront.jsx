@@ -16,6 +16,7 @@ export function Icon({ name, size = 20 }) {
     zap: <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />,
     card: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></>,
     spark: <path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8L12 14.6 7 18.2l1.9-5.8L4 8.8h6.1L12 3z" />,
+    info: <><circle cx="12" cy="12" r="9.5" /><path d="M12 11v5M12 8h.01" /></>,
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.arrow}</svg>;
 }
@@ -295,6 +296,52 @@ export function StoreProductCard({ product, category, addToCart, cart = [], navi
         </button>
       </div>
     </article>
+  );
+}
+
+export function DescriptionFeaturesBox({ product, rules = [] }) {
+  const description = product?.description || product?.shortDescription || "";
+  const features = Array.isArray(product?.features) ? product.features.filter(Boolean) : [];
+  const ruleList = Array.isArray(rules) ? rules.filter(Boolean) : [];
+  if (!description && !features.length && !ruleList.length) return null;
+
+  return (
+    <div className="ph-desc-box">
+      <div className="ph-desc-head">
+        <span className="ph-desc-icon" aria-hidden="true"><Icon name="info" size={19} /></span>
+        <h3>Description &amp; features</h3>
+      </div>
+
+      {description && <p className="ph-desc-copy">{description}</p>}
+
+      {features.length > 0 && (
+        <ul className="ph-desc-features">
+          {features.map((item) => (
+            <li key={item}>
+              <span className="ph-desc-check" aria-hidden="true"><Icon name="check" size={16} /></span>
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {ruleList.length > 0 && (
+        <div className="ph-desc-rules">
+          <div className="ph-desc-rules-head">
+            <span className="ph-desc-icon" aria-hidden="true"><Icon name="shield" size={16} /></span>
+            <h4>Rules after purchase</h4>
+          </div>
+          <ul>
+            {ruleList.map((rule) => (
+              <li key={rule}>
+                <span className="ph-desc-check" aria-hidden="true"><Icon name="check" size={14} /></span>
+                <span>{rule}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
