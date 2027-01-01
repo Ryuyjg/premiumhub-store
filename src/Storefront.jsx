@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { availableVariations, hasAvailableVariation, isAvailable, lowestVariation, money, stockLimit, whatsappUrl } from "./storefrontUtils";
+import { getProductRules } from "./storeData";
 import "./Storefront.css";
 
 export function Icon({ name, size = 20 }) {
@@ -70,6 +71,7 @@ export function Catalog({ ctx, settings, addToCart, cart = [], navigate, isCatal
   const [category, setCategory] = useState("all");
   const [sort, setSort] = useState("recommended");
   const [selectedPlans, setSelectedPlans] = useState({});
+  const [quickView, setQuickView] = useState(null);
   const search = query.trim().toLowerCase();
   const filtered = ctx.products.filter(product => {
     const text = [product.name, product.shortDescription, ctx.categoryById[product.categoryId]?.name].join(" ").toLowerCase();
@@ -122,9 +124,20 @@ export function Catalog({ ctx, settings, addToCart, cart = [], navigate, isCatal
         <label><span className="visually-hidden">Sort subscriptions</span><select value={sort} onChange={event => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Price: low to high</option></select></label>
       </div>
       {isCatalogLoading ? <div className="shop-product-grid" aria-label="Loading subscriptions">{Array.from({ length: 6 }, (_, i) => <div className="shop-product-skeleton" key={i} />)}</div> : filtered.length ? (
-        <div className="shop-product-grid">{filtered.map(product => <StoreProductCard key={product.id} product={product} category={ctx.categoryById[product.categoryId]} addToCart={addToCart} cart={cart} navigate={navigate} selectedVariationId={selectedPlans[product.id]} onPlanChange={id => setSelectedPlans(plans => ({ ...plans, [product.id]: id }))} />)}</div>
+        <div className="shop-product-grid">{filtered.map(product => <StoreProductCard key={product.id} product={product} category={ctx.categoryById[product.categoryId]} addToCart={addToCart} cart={cart} navigate={navigate} selectedVariationId={selectedPlans[product.id]} onPlanChange={id => setSelectedPlans(plans => ({ ...plans, [product.id]: id }))} onOpenQuickView={(prod, varId) => setQuickView({ product: prod, variationId: varId })} />)}</div>
       ) : (
         <div className="shop-empty"><h2>No products found</h2><p>Try another name or clear your filters.</p><button onClick={reset}>Clear filters</button><a href={whatsappUrl(settings, `Hello Premium Hub, do you have ${query.trim() || "other subscription plans"}?`)} target="_blank" rel="noopener noreferrer">Ask us on WhatsApp</a></div>
+      )}
+      {quickView && (
+        <ProductQuickViewModal
+          product={quickView.product}
+          initialVariationId={quickView.variationId}
+          category={ctx.categoryById[quickView.product.categoryId]}
+          cart={cart}
+          addToCart={addToCart}
+          navigate={navigate}
+          onClose={() => setQuickView(null)}
+        />
       )}
     </section>
   );
@@ -221,7 +234,7 @@ function OfferFallback({ title }) {
   return <i className="deal-offer-visual" aria-label="Offer">%</i>;
 }
 
-export function StoreProductCard({ product, category, addToCart, cart = [], navigate, selectedVariationId, onPlanChange }) {
+export function StoreProductCard({ product, category, addToCart, cart = [], navigate, selectedVariationId, onPlanChange, onOpenQuickView }) {
   const [variationId, setVariationId] = useState("");
   const [added, setAdded] = useState(false);
   const variations = product.variations || [];
@@ -238,10 +251,18 @@ export function StoreProductCard({ product, category, addToCart, cart = [], navi
   const add = () => {
     if (selected && addToCart(product.id, selected.id)) setAdded(true);
   };
+  const openDetails = (targetVarId) => {
+    if (onOpenQuickView) {
+      onOpenQuickView(product, targetVarId || selected?.id || "");
+    } else {
+      navigate(`/products/${product.slug}`);
+    }
+  };
   const choosePlan = (id) => {
     setVariationId(id);
     if (onPlanChange) onPlanChange(id);
     setAdded(false);
+    openDetails(id);
   };
   const discountPct = selected && Number(selected.originalPrice) > Number(selected.price)
     ? Math.round(((Number(selected.originalPrice) - Number(selected.price)) / Number(selected.originalPrice)) * 100)
@@ -254,10 +275,10 @@ export function StoreProductCard({ product, category, addToCart, cart = [], navi
           <i aria-hidden="true" /> {soldOut ? "Sold out" : "Instant"}
         </span>
       </div>
-      <div className="product-identity">
+      <div className="product-identity" onClick={() => openDetails(selected?.id)} style={{ cursor: "pointer" }}>
         <img src={product.image} alt="" width="50" height="50" loading="lazy" decoding="async" />
         <div>
-          <button className="product-name" onClick={() => navigate(`/products/${product.slug}`)}>{product.name}</button>
+          <button type="button" className="product-name" onClick={(e) => { e.stopPropagation(); openDetails(selected?.id); }}>{product.name}</button>
           <p>{product.shortDescription || category?.name || "Digital subscription"}</p>
         </div>
       </div>
@@ -283,19 +304,119 @@ export function StoreProductCard({ product, category, addToCart, cart = [], navi
         }) : <span className="no-plans">No plans available</span>}
       </div>
       <div className="product-bottom">
-        <div className="product-price">
+        <button type="button" className="product-price product-price-btn" onClick={() => openDetails(selected?.id)} aria-label={`View ${product.name} description and rules`}>
           <div className="product-price-line">
             <strong>{selected ? money(selected.price) : "—"}</strong>
             {selected && Number(selected.originalPrice) > Number(selected.price) && <s>{money(selected.originalPrice)}</s>}
             {discountPct > 0 && <em className="product-save-tag">{discountPct}% OFF</em>}
           </div>
           <small aria-live="polite">{inCart > 0 ? `${inCart} in cart` : selected?.name || ""}</small>
-        </div>
+        </button>
         <button className={added ? "add-cart-button added" : "add-cart-button"} disabled={!canAdd} onClick={add} aria-label={`Add ${product.name} ${selected?.name || ""} to cart`}>
           {added ? <><Icon name="check" size={17} /> Added</> : soldOut ? "Sold out" : canAdd ? <><span className="add-symbol">+</span> Add to cart</> : "In cart"}
         </button>
       </div>
     </article>
+  );
+}
+
+function ProductQuickViewModal({ product, initialVariationId, category, cart = [], addToCart, navigate, onClose }) {
+  const variations = product.variations || [];
+  const [variationId, setVariationId] = useState(
+    () => initialVariationId || lowestVariation(product)?.id || variations[0]?.id || ""
+  );
+  const [added, setAdded] = useState(false);
+
+  const selected = variations.find((v) => v.id === variationId) || lowestVariation(product) || variations[0];
+  const inCart = cart.find((item) => item.productId === product.id && item.variationId === selected?.id)?.quantity || 0;
+  const soldOut = !product.active || availableVariations(product).length === 0;
+  const canBuy = !soldOut && isAvailable(selected) && inCart < stockLimit(selected);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const handleAdd = () => {
+    if (selected && addToCart(product.id, selected.id)) {
+      setAdded(true);
+      setTimeout(() => setAdded(false), 1800);
+    }
+  };
+
+  const handleBuyNow = () => {
+    if (selected && canBuy) {
+      addToCart(product.id, selected.id);
+    }
+    onClose();
+    navigate("/cart");
+  };
+
+  return (
+    <div className="ph-qv-overlay" role="dialog" aria-modal="true" aria-label={product.name} onClick={onClose}>
+      <div className="ph-qv-modal" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="ph-qv-close" onClick={onClose} aria-label="Close">
+          &times;
+        </button>
+
+        <div className="ph-qv-head">
+          <img src={product.image} alt={product.name} width="54" height="54" />
+          <div>
+            <span className="product-cat-tag">{category?.name?.replace(/ Subscriptions| Tools| & Utilities/g, "") || "Digital"}</span>
+            <h2>{product.name}</h2>
+          </div>
+        </div>
+
+        <div className="ph-qv-plans" role="radiogroup" aria-label="Select plan">
+          {variations.map((v) => {
+            const active = selected?.id === v.id;
+            const disabled = !isAvailable(v);
+            return (
+              <button
+                key={v.id}
+                type="button"
+                className={`plan-choice${active ? " selected" : ""}`}
+                disabled={disabled}
+                onClick={() => { setVariationId(v.id); setAdded(false); }}
+              >
+                <span>{v.name}</span>
+                <strong>{money(v.price)}</strong>
+              </button>
+            );
+          })}
+        </div>
+
+        <DescriptionFeaturesBox product={product} rules={getProductRules(product)} />
+
+        <div className="ph-qv-price-bar">
+          <div>
+            <small>{selected?.name || "Selected plan"}</small>
+            <div className="ph-qv-price-nums">
+              <strong>{selected ? money(selected.price) : "—"}</strong>
+              {selected && Number(selected.originalPrice) > Number(selected.price) && (
+                <s>{money(selected.originalPrice)}</s>
+              )}
+            </div>
+          </div>
+          {inCart > 0 && <span className="ph-qv-incart">{inCart} in cart</span>}
+        </div>
+
+        <div className="ph-qv-actions">
+          <button type="button" className="ph-qv-btn add" disabled={!canBuy} onClick={handleAdd}>
+            {added ? <><Icon name="check" size={16} /> Added to cart</> : "Add to cart"}
+          </button>
+          <button type="button" className="ph-qv-btn buy" disabled={soldOut} onClick={handleBuyNow}>
+            Buy now <Icon name="arrow" size={16} />
+          </button>
+        </div>
+        <button type="button" className="ph-qv-more" onClick={onClose}>
+          + Add more products
+        </button>
+      </div>
+    </div>
   );
 }
 
