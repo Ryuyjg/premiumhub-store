@@ -8,7 +8,7 @@ import { PhonePeLogo, GPayLogo, PaytmLogo, BhimLogo, UpiLogo } from "./UpiLogos"
 import { playSuccessChime, triggerPaymentConfetti } from "./celebration";
 import { Catalog, DescriptionFeaturesBox, Icon, StoreHeader, StoreHome, StoreOffers, StoreProductCard } from "./Storefront";
 import { money, stockNumber, stockLimit, isAvailable, stockText, hasAvailableVariation, whatsappUrl } from "./storefrontUtils";
-import { onAuthChange, signInWithGoogle, signOutUser } from "./firebase";
+import { onAuthChange, sendPhoneOtp, signInWithGoogle, signOutUser, verifyPhoneOtp } from "./firebase";
 import { OrderChatModal, VaultAdmin } from "./OrderDeliveryChat";
 
 const STORE_KEY = "premium-hub-store-v2";
@@ -88,6 +88,11 @@ function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
+  const [authMode, setAuthMode] = useState("google"); // "google" | "phone"
+  const [phoneInput, setPhoneInput] = useState("");
+  const [otpInput, setOtpInput] = useState("");
+  const [otpConfirmation, setOtpConfirmation] = useState(null);
+  const [otpSentTo, setOtpSentTo] = useState("");
   const [showSplash, setShowSplash] = useState(() => !currentRoute().startsWith("/admin"));
   const [splashFading, setSplashFading] = useState(false);
   const [timerTick, setTimerTick] = useState(() => Date.now());
@@ -134,8 +139,70 @@ function App() {
   const handleGoogleSignOut = async () => {
     try {
       await signOutUser();
+      setOtpConfirmation(null);
+      setOtpInput("");
+      setAuthMode("google");
     } catch (err) {
       console.warn("Sign out error:", err?.message || err);
+    }
+  };
+
+  const handleSendOtp = async (e) => {
+    e?.preventDefault();
+    setAuthError("");
+    const digits = phoneInput.replace(/\D/g, "");
+    if (digits.length < 10) {
+      setAuthError("Enter a valid 10-digit mobile number.");
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      const { confirmation, phone } = await sendPhoneOtp(phoneInput, "ph-recaptcha-container");
+      setOtpConfirmation(confirmation);
+      setOtpSentTo(phone);
+      setOtpInput("");
+    } catch (err) {
+      const code = err?.code || "";
+      if (code === "auth/operation-not-allowed") {
+        setAuthError("Phone OTP is not enabled yet in Firebase Console. Please use Google sign-in for now.");
+      } else if (code === "auth/invalid-phone-number") {
+        setAuthError("Please enter a valid mobile number.");
+      } else if (code === "auth/too-many-requests") {
+        setAuthError("Too many OTP requests. Please wait a minute and try again.");
+      } else {
+        setAuthError(err?.message || "Could not send OTP. Please try again.");
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e?.preventDefault();
+    if (!otpConfirmation) return;
+    setAuthError("");
+    const clean = otpInput.replace(/\D/g, "");
+    if (clean.length !== 6) {
+      setAuthError("Enter the 6-digit OTP code.");
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      await verifyPhoneOtp(otpConfirmation, clean);
+      setOtpConfirmation(null);
+      setOtpInput("");
+      setPhoneInput("");
+    } catch (err) {
+      const code = err?.code || "";
+      if (code === "auth/invalid-verification-code") {
+        setAuthError("Invalid OTP code. Please check and try again.");
+      } else if (code === "auth/code-expired") {
+        setAuthError("OTP expired. Please request a new code.");
+      } else {
+        setAuthError("Could not verify OTP. Please try again.");
+      }
+    } finally {
+      setAuthBusy(false);
     }
   };
 
@@ -322,22 +389,89 @@ function App() {
               <span>All in one place.</span>
             </h1>
             <p className="ph-login-subtitle">
-              Sign in with Google to view your plans, track orders, and access your warranty.
+              Sign in with Google or mobile OTP to view your plans, track orders, and access your warranty.
             </p>
-            <button
-              type="button"
-              className="ph-login-google-btn"
-              onClick={handleGoogleSignIn}
-              disabled={authBusy}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
-                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
-                <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
-                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
-              </svg>
-              <span>{authBusy ? "Signing in..." : "Continue with Google"}</span>
-            </button>
+
+            {authMode === "google" ? (
+              <div className="ph-login-methods">
+                <button
+                  type="button"
+                  className="ph-login-google-btn"
+                  onClick={handleGoogleSignIn}
+                  disabled={authBusy}
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+                    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+                  </svg>
+                  <span>{authBusy ? "Signing in..." : "Continue with Google"}</span>
+                </button>
+                <div className="ph-login-or" aria-hidden="true"><span>or</span></div>
+                <button
+                  type="button"
+                  className="ph-login-phone-toggle"
+                  onClick={() => { setAuthError(""); setAuthMode("phone"); }}
+                >
+                  Continue with Mobile OTP
+                </button>
+              </div>
+            ) : (
+              <div className="ph-login-methods">
+                {!otpConfirmation ? (
+                  <form className="ph-phone-form" onSubmit={handleSendOtp}>
+                    <div className="ph-phone-input-wrap">
+                      <span className="ph-phone-prefix">+91</span>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        placeholder="10-digit mobile number"
+                        value={phoneInput}
+                        onChange={(e) => setPhoneInput(e.target.value)}
+                        maxLength={14}
+                        autoFocus
+                      />
+                    </div>
+                    <button type="submit" className="ph-login-otp-submit" disabled={authBusy}>
+                      {authBusy ? "Sending OTP..." : "Send OTP"}
+                    </button>
+                  </form>
+                ) : (
+                  <form className="ph-phone-form" onSubmit={handleVerifyOtp}>
+                    <p className="ph-otp-sent-note">Code sent to <strong>{otpSentTo}</strong></p>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      className="ph-otp-input"
+                      placeholder="Enter 6-digit OTP"
+                      value={otpInput}
+                      onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      maxLength={6}
+                      autoFocus
+                    />
+                    <button type="submit" className="ph-login-otp-submit" disabled={authBusy}>
+                      {authBusy ? "Verifying..." : "Verify & Sign In"}
+                    </button>
+                    <button
+                      type="button"
+                      className="ph-login-link-btn"
+                      onClick={() => { setOtpConfirmation(null); setOtpInput(""); setAuthError(""); }}
+                    >
+                      Change mobile number
+                    </button>
+                  </form>
+                )}
+                <button
+                  type="button"
+                  className="ph-login-link-btn"
+                  onClick={() => { setAuthMode("google"); setAuthError(""); }}
+                >
+                  &larr; Use Google Sign-In instead
+                </button>
+              </div>
+            )}
+            <div id="ph-recaptcha-container" />
             {authError && <p className="ph-login-error" role="alert">{authError}</p>}
           </main>
 

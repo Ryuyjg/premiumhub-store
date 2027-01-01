@@ -23,7 +23,7 @@ export function Icon({ name, size = 20 }) {
 }
 
 export function StoreHeader({ settings, cartCount, navigate, goBack, route, user, onSignIn, onSignOut }) {
-  const firstName = user?.displayName ? user.displayName.split(" ")[0] : (user?.email ? user.email.split("@")[0] : "");
+  const firstName = user?.displayName ? user.displayName.split(" ")[0] : (user?.email ? user.email.split("@")[0] : (user?.phoneNumber ? user.phoneNumber.slice(-4) : "User"));
   return (
     <header className="shop-header">
       <div className="shop-header-inner">
