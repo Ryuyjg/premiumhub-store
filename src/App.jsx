@@ -297,7 +297,7 @@ function App() {
           <div className="ph-splash-inner">
             <div className="ph-splash-glow" aria-hidden="true" />
             <img src={brandLogo} alt={brandName} className="ph-splash-logo" width="120" height="120" />
-            <p className="ph-splash-tagline">Why Pay More? Get More.</p>
+            <p className="ph-splash-tagline">{store.settings?.tagline || "More Than Subscriptions"}</p>
           </div>
         </div>
       );
