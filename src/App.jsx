@@ -275,6 +275,18 @@ function App() {
   };
   const props = { store, ctx, cartLines, cart, setCart, addToCart, navigate, goBack, updateStore, adminAuthed, setAdminAuthed, dataStatus, saveStatus, setSaveStatus, setDataStatus, timerTick, isCatalogLoading, user, onSignIn: handleGoogleSignIn, onSignOut: handleGoogleSignOut };
 
+  const availableMarqueeItems = useMemo(
+    () =>
+      ctx.products
+        .filter((p) => p.active && hasAvailableVariation(p))
+        .map((p) => ({
+          id: p.id,
+          name: (p.name || "").trim(),
+          image: p.image || "",
+        })),
+    [ctx.products]
+  );
+
   const brandLogo = "/logo-icon-transparent.png";
   const brandName = store.settings?.siteName || "Premium Hub";
 
@@ -327,6 +339,10 @@ function App() {
             {authError && <p className="ph-login-error" role="alert">{authError}</p>}
           </main>
 
+          {availableMarqueeItems.length > 0 && (
+            <AvailableItemsMarquee items={availableMarqueeItems} />
+          )}
+
           <footer className="ph-login-footer">
             <span>More Than Subscriptions</span>
             <span className="ph-dot" aria-hidden="true">·</span>
@@ -359,6 +375,55 @@ function App() {
       )}
       {!route.startsWith("/admin") && <Footer settings={store.settings} />}
     </div>
+  );
+}
+
+function AvailableItemsMarquee({ items }) {
+  const rowOneBase = items.filter((_, i) => i % 2 === 0);
+  const rowTwoBase = items.filter((_, i) => i % 2 === 1);
+
+  const ensureEnough = (arr) => {
+    if (arr.length === 0) return [];
+    let out = [...arr];
+    while (out.length < 8) {
+      out = out.concat(arr);
+    }
+    return out;
+  };
+
+  const row1 = ensureEnough(rowOneBase.length ? rowOneBase : items);
+  const row2 = ensureEnough(rowTwoBase.length ? rowTwoBase : items);
+
+  const renderPill = (item, key) => (
+    <div className="ph-marquee-pill" key={key}>
+      {item.image ? (
+        <span className="ph-marquee-icon">
+          <img src={item.image} alt={item.name} loading="eager" decoding="async" />
+        </span>
+      ) : (
+        <span className="ph-marquee-icon ph-marquee-icon-fallback" aria-hidden="true">
+          {item.name.slice(0, 1).toUpperCase()}
+        </span>
+      )}
+      <span className="ph-marquee-name">{item.name}</span>
+    </div>
+  );
+
+  return (
+    <section className="ph-marquee-section" aria-label="Available subscriptions">
+      <div className="ph-marquee-row">
+        <div className="ph-marquee-track ph-marquee-left">
+          {row1.map((item, idx) => renderPill(item, `r1a-${item.id}-${idx}`))}
+          {row1.map((item, idx) => renderPill(item, `r1b-${item.id}-${idx}`))}
+        </div>
+      </div>
+      <div className="ph-marquee-row">
+        <div className="ph-marquee-track ph-marquee-right">
+          {row2.map((item, idx) => renderPill(item, `r2a-${item.id}-${idx}`))}
+          {row2.map((item, idx) => renderPill(item, `r2b-${item.id}-${idx}`))}
+        </div>
+      </div>
+    </section>
   );
 }
 
