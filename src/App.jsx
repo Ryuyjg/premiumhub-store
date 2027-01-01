@@ -1560,28 +1560,15 @@ function Cart({ cartLines, setCart, store, goBack, user }) {
             <div className="summary-line total-line"><span>Total</span><strong>{money(total)}</strong></div>
 
             {store.settings?.enableUpiPayment !== false ? (
-              <>
-                <button
-                  className={orderReady ? "order-btn full-btn" : "order-btn full-btn disabled"}
-                  disabled={!orderReady}
-                  onClick={() => orderReady && setShowUpi(true)}
-                  style={{ background: "linear-gradient(135deg, #5f259f 0%, #4285F4 100%)", border: "none" }}
-                >
-                  💳 Pay with UPI
-                </button>
-                <a
-                  className={orderReady ? "order-btn full-btn ghost" : "order-btn full-btn ghost disabled"}
-                  href={orderReady ? whatsappUrl(store.settings, message) : undefined}
-                  aria-disabled={!orderReady}
-                  tabIndex={orderReady ? 0 : -1}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(event) => { if (!orderReady) { event.preventDefault(); return; } setCart([]); }}
-                  style={{ marginTop: 8, textAlign: "center" }}
-                >
-                  Order on WhatsApp 💬
-                </a>
-              </>
+              <button
+                className={orderReady ? "order-btn full-btn" : "order-btn full-btn disabled"}
+                disabled={!orderReady}
+                onClick={() => orderReady && setShowUpi(true)}
+                style={{ background: "linear-gradient(135deg, #5f259f 0%, #2563eb 100%)", border: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 10 }}
+              >
+                <UpiLogo size={22} />
+                <span>Pay with UPI</span>
+              </button>
             ) : (
               <a
                 className={orderReady ? "order-btn full-btn" : "order-btn full-btn disabled"}
