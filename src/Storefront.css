@@ -2778,3 +2778,23 @@ body:has(.storefront) {
     grid-template-columns: 1fr;
   }
 }
+
+.ph-desc-warning {
+  margin: 12px 0 0 !important;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5 !important;
+  font-size: 12px !important;
+  font-weight: 650;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ph-desc-warning > span:first-child {
+  display: inline-flex;
+  color: #f87171;
+  flex-shrink: 0;
+}

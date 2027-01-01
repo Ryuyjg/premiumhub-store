@@ -460,6 +460,10 @@ export function DescriptionFeaturesBox({ product, rules = [] }) {
               </li>
             ))}
           </ul>
+          <p className="ph-desc-warning">
+            <span aria-hidden="true"><Icon name="info" size={15} /></span>
+            <span>Breaking any of these rules will void your warranty and support.</span>
+          </p>
         </div>
       )}
     </div>
