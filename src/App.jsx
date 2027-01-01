@@ -79,7 +79,8 @@ function App() {
   }, []);
 
   const [store, setStore] = useState(loadStore);
-  const [cart, setCart] = useState(loadCart);
+  const [cart, setCart] = useState([]);
+  const [cartLoadedUid, setCartLoadedUid] = useState(null);
   const [route, setRoute] = useState(currentRoute);
   const [adminAuthed, setAdminAuthed] = useState(false);
   const [dataStatus, setDataStatus] = useState(() => hasLocalStore ? "Refreshing catalog..." : "Loading catalog...");
@@ -116,40 +117,33 @@ function App() {
   useEffect(() => {
     const unsub = onAuthChange((u) => {
       setUser(u || null);
-      if (u?.phoneNumber) {
-        setCustomerWhatsapp(u.phoneNumber);
-        setProfileLoading(false);
+      if (u?.uid) {
+        setProfileLoading(true);
         setAuthLoading(false);
-      } else if (u?.uid) {
-        let localWa = "";
-        try {
-          localWa = localStorage.getItem(`ph-wa-${u.uid}`) || "";
-        } catch {}
-        if (localWa) {
-          setCustomerWhatsapp(localWa);
-          setWhatsappInput(localWa.replace(/^\+91/, ""));
-          setProfileLoading(false);
-          setAuthLoading(false);
-        } else {
-          setProfileLoading(true);
-          setAuthLoading(false);
-          fetch(`/api/customer?uid=${encodeURIComponent(u.uid)}`, { cache: "no-store" })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((profile) => {
-              const wa = profile?.whatsapp || "";
-              if (wa) {
-                try { localStorage.setItem(`ph-wa-${u.uid}`, wa); } catch {}
-                setCustomerWhatsapp(wa);
-                setWhatsappInput(wa.replace(/^\+91/, ""));
-              } else {
-                setCustomerWhatsapp("");
-              }
-            })
-            .catch(() => setCustomerWhatsapp(""))
-            .finally(() => setProfileLoading(false));
-        }
+        fetch(`/api/customer?uid=${encodeURIComponent(u.uid)}`, { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((profile) => {
+            const wa = u.phoneNumber || profile?.whatsapp || "";
+            setCustomerWhatsapp(wa);
+            setWhatsappInput(wa.replace(/^\+91/, ""));
+            const remoteCart = Array.isArray(profile?.cart) ? profile.cart : [];
+            setCart(
+              remoteCart
+                .filter((item) => item && typeof item.productId === "string" && typeof item.variationId === "string" && Number.isFinite(Number(item.quantity)) && Number(item.quantity) >= 1)
+                .map((item) => ({ ...item, quantity: Math.floor(Number(item.quantity)) }))
+            );
+            setCartLoadedUid(u.uid);
+          })
+          .catch(() => {
+            setCustomerWhatsapp(u.phoneNumber || "");
+            setCart([]);
+            setCartLoadedUid(u.uid);
+          })
+          .finally(() => setProfileLoading(false));
       } else {
         setCustomerWhatsapp("");
+        setCart([]);
+        setCartLoadedUid(null);
         setProfileLoading(false);
         setAuthLoading(false);
       }
@@ -250,7 +244,22 @@ function App() {
     }
   };
 
-  useEffect(() => { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { } }, [cart]);
+  useEffect(() => {
+    if (!user?.uid || cartLoadedUid !== user.uid) return undefined;
+    const timer = setTimeout(() => {
+      fetch("/api/customer", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uid: user.uid,
+          email: user.email || null,
+          displayName: user.displayName || null,
+          cart,
+        }),
+      }).catch(() => {});
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [cart, user?.uid, cartLoadedUid]);
   useEffect(() => {
     let active = true;
     const fetchFreshCatalog = () => {

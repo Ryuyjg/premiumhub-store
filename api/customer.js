@@ -7,21 +7,25 @@ export default async function handler(req, res) {
       const uid = url.searchParams.get("uid");
       if (!uid) return sendJson(res, { error: "Missing uid" }, 400);
       const profile = await phoneDbRequest(`/customers/${encodeURIComponent(uid)}`);
-      if (!profile) return sendJson(res, { uid, whatsapp: null }, 200);
-      return sendJson(res, profile, 200);
+      if (!profile) return sendJson(res, { uid, whatsapp: null, cart: [] }, 200);
+      return sendJson(res, { ...profile, cart: Array.isArray(profile.cart) ? profile.cart : [] }, 200);
     }
 
     if (req.method === "PUT" || req.method === "POST") {
       const body = await readJson(req);
-      const { uid, email, displayName, whatsapp } = body || {};
-      if (!uid || !whatsapp) return sendJson(res, { error: "Missing uid or whatsapp" }, 400);
+      const { uid, email, displayName, whatsapp, cart } = body || {};
+      if (!uid) return sendJson(res, { error: "Missing uid" }, 400);
+      const payload = {
+        email: email || null,
+        display_name: displayName || null,
+        whatsapp: whatsapp ? String(whatsapp).slice(0, 24) : null,
+      };
+      if (Array.isArray(cart)) {
+        payload.cart = cart;
+      }
       const saved = await phoneDbRequest(`/customers/${encodeURIComponent(uid)}`, {
         method: "PUT",
-        body: JSON.stringify({
-          email: email || null,
-          display_name: displayName || null,
-          whatsapp: String(whatsapp).slice(0, 24),
-        }),
+        body: JSON.stringify(payload),
       });
       return sendJson(res, saved, 200);
     }
